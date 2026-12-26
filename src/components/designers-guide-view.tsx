@@ -1,6 +1,5 @@
-import { ArrowUpRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DESIGNER_HOUSES } from "@/data/designers";
 import { cn } from "@/lib/utils";
@@ -13,29 +12,31 @@ interface DesignersGuideViewProps {
 
 export function DesignersGuideView({
   activeDesignerId,
-  onApplyDesigner,
 }: DesignersGuideViewProps) {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
         <div className="flex items-center gap-2 mb-1">
-          <span className="h-2 w-2 rounded-full bg-[#c82d26]" />
+          <span className="h-2 w-2 rounded-full bg-[#204ce5]" />
           <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Guía adaptada a tu armario streetwear
+            Paletas y reglas del generador
           </span>
         </div>
         <h2 className="font-display text-3xl font-bold tracking-tight text-foreground">
-          Estilos y Reglas de Color
+          Guía de Estilos
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Cambié las casas de alta sastrería por referencias reales que sí
-          encajan con tus baggy jeans, jorts, sudaderas gráficas, Travis Mocha,
-          Dunk Red, Samba y Timberland.
+          Cada estilo ajusta qué colores, proporciones y combinaciones prioriza el
+          generador de tu Outfit del Día según tu armario real.
         </p>
       </div>
 
       {/* 3 Quick Rules */}
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+      <div className="space-y-2.5">
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          3 reglas rápidas para combinar mejor
+        </h3>
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         <Card className="p-4 space-y-2 border-l-4 border-l-[#204ce5]">
           <div className="flex h-2.5 w-full overflow-hidden rounded-full">
             <div className="w-[60%] bg-[#45474A]" />
@@ -74,10 +75,15 @@ export function DesignersGuideView({
             deja las otras dos prendas limpias y neutras.
           </p>
         </Card>
+        </div>
       </div>
 
       {/* Streetwear Style Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="space-y-2.5">
+        <h3 className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          Elige un estilo para aplicarlo a tu Outfit del Día
+        </h3>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {DESIGNER_HOUSES.filter((h) => h.id !== "libre").map((house) => {
           const isActive = house.id === activeDesignerId;
           return (
@@ -110,17 +116,33 @@ export function DesignersGuideView({
                 </div>
 
                 {/* Color Palette */}
-                <div className="flex h-10 w-full overflow-hidden rounded-lg border border-black/10">
-                  {house.palette.map((p, idx) => (
-                    <div
-                      key={p.name}
-                      style={{
-                        width: idx === 0 ? "60%" : idx === 1 ? "30%" : "10%",
-                        backgroundColor: p.hex,
-                      }}
-                      title={`${p.role} · ${p.name} (${p.hex})`}
-                    />
-                  ))}
+                <div className="space-y-1.5">
+                  <div className="flex h-8 w-full overflow-hidden rounded-lg border border-black/10">
+                    {house.palette.map((p, idx) => (
+                      <div
+                        key={p.name}
+                        style={{
+                          width: idx === 0 ? "60%" : idx === 1 ? "30%" : "10%",
+                          backgroundColor: p.hex,
+                        }}
+                        title={`${p.role} · ${p.name} (${p.hex})`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    {house.palette.map((p, idx) => (
+                      <span key={p.name} className="inline-flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: p.hex }}
+                        />
+                        <span className="font-mono text-[10px]">
+                          {idx === 0 ? "60%" : idx === 1 ? "30%" : "10%"}
+                        </span>
+                        <span>{p.name}</span>
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
                 <p className="text-xs leading-relaxed text-muted-foreground">
@@ -135,22 +157,11 @@ export function DesignersGuideView({
                     </li>
                   ))}
                 </ul>
-
-                <Button
-                  variant={isActive ? "secondary" : "default"}
-                  size="sm"
-                  className="w-full"
-                  onClick={() => onApplyDesigner(house.id)}
-                >
-                  {isActive
-                    ? "Generar outfit con este estilo"
-                    : `Usar estilo ${house.name}`}
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Button>
               </CardContent>
             </Card>
           );
         })}
+        </div>
       </div>
     </div>
   );

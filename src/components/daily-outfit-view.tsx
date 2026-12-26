@@ -92,6 +92,7 @@ interface DailyOutfitViewProps {
   onRemoveAccessory: (garmentId: string) => void;
   onSwapAccessory: (oldId: string, newGarment: Garment) => void;
   onToggleLockAccessory: (garment: Garment) => void;
+  onClearLocks: () => void;
   onSaveOutfit: () => void;
   onInspectGarment: (g: Garment) => void;
   onExpandLookbook: () => void;
@@ -122,6 +123,7 @@ export function DailyOutfitView({
   onRemoveAccessory,
   onSwapAccessory,
   onToggleLockAccessory,
+  onClearLocks,
   onSaveOutfit,
   onInspectGarment,
   onExpandLookbook,
@@ -202,145 +204,187 @@ export function DailyOutfitView({
     ? SLOT_ORDER.filter((s) => Boolean(outfit.slots[s.key]))
     : [];
 
+  const lockedCount =
+    (locked.outer ? 1 : 0) +
+    (locked.top ? 1 : 0) +
+    (locked.dress ? 1 : 0) +
+    (locked.bottom ? 1 : 0) +
+    (locked.shoes ? 1 : 0) +
+    (locked.accessories?.length ?? 0);
+
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Compact Header + Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
+      {/* Compact Header + Actions on One Row */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 mb-0.5">
             <span className="h-2 w-2 rounded-full bg-[#204ce5]" />
-            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground truncate">
               {designer.origin}
             </span>
           </div>
-          <h2 className="font-display text-3xl font-bold tracking-tight text-foreground">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Outfit del Día
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             variant="outline"
+            size="sm"
             onClick={onSaveOutfit}
             disabled={!outfit || justSaved}
+            aria-label="Guardar outfit"
+            className="h-9 px-3"
           >
             {justSaved ? (
               <>
                 <Check className="h-4 w-4 text-[#2f5233]" />
-                Guardado
+                <span className="hidden sm:inline">Guardado</span>
               </>
             ) : (
               <>
                 <Bookmark className="h-4 w-4" />
-                Guardar
+                <span className="hidden sm:inline">Guardar</span>
               </>
             )}
           </Button>
-          <Button variant="accent" onClick={onGenerate}>
+          <Button variant="accent" size="sm" onClick={onGenerate} className="h-9 px-3.5">
             <RefreshCw className="h-4 w-4" />
-            Otro outfit
+            <span>Otro outfit</span>
           </Button>
         </div>
       </div>
 
-      {/* Simple 3-Control Bar */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <Select
-          value={designerId}
-          onValueChange={(v) => onDesignerChange(v as DesignerHouseId)}
-        >
-          <SelectTrigger className="bg-white">
-            <SelectValue placeholder="Estilo" />
-          </SelectTrigger>
-          <SelectContent>
-            {DESIGNER_HOUSES.map((h) => (
-              <SelectItem key={h.id} value={h.id}>
-                {h.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      {/* Unified Compact Control Bar */}
+      <div className="rounded-xl border border-border bg-white p-2.5 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
+            <Select
+              value={designerId}
+              onValueChange={(v) => onDesignerChange(v as DesignerHouseId)}
+            >
+              <SelectTrigger className="h-9 bg-[#f7f6f2] border-border/70 text-xs font-medium" aria-label="Estilo de diseño">
+                <SelectValue placeholder="Estilo" />
+              </SelectTrigger>
+              <SelectContent>
+                {DESIGNER_HOUSES.map((h) => (
+                  <SelectItem key={h.id} value={h.id}>
+                    {h.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <Select
-          value={rule}
-          onValueChange={(v) => onRuleChange(v as HarmonyRule)}
-        >
-          <SelectTrigger className="bg-white">
-            <SelectValue placeholder="Regla de color" />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(HARMONY_LABELS) as HarmonyRule[]).map((key) => (
-              <SelectItem key={key} value={key}>
-                {HARMONY_LABELS[key]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={season}
-          onValueChange={(v) => onSeasonChange(v as Season)}
-        >
-          <SelectTrigger className="bg-white">
-            <SelectValue placeholder="Temporada" />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(SEASON_LABELS) as Season[]).map((key) => (
-              <SelectItem key={key} value={key}>
-                {SEASON_LABELS[key]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Optional Pieces Toggles (Capa, Gorra/Paliacate, Bolsa, Otros accesorios) */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground mr-1">
-          Opcionales:
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant={includeOuter ? "default" : "outline"}
-          onClick={onToggleIncludeOuter}
-          className="h-8 rounded-full px-3 text-xs gap-1.5"
-        >
-          <Layers className="h-3.5 w-3.5" />
-          {includeOuter ? "Con capa" : "Sin capa"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={includeCap ? "default" : "outline"}
-          onClick={() => onToggleAccessoryKind("cap")}
-          className="h-8 rounded-full px-3 text-xs gap-1.5"
-        >
-          {includeCap ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-          {includeCap ? "Con gorra / paliacate" : "Sin gorra / paliacate"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={includeBag ? "default" : "outline"}
-          onClick={() => onToggleAccessoryKind("bag")}
-          className="h-8 rounded-full px-3 text-xs gap-1.5"
-        >
-          {includeBag ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-          {includeBag ? "Con bolsa" : "Sin bolsa"}
-        </Button>
-        {hasOtherAccInWardrobe && (
-          <Button
-            type="button"
-            size="sm"
-            variant={includeOtherAcc ? "default" : "outline"}
-            onClick={() => onToggleAccessoryKind("other")}
-            className="h-8 rounded-full px-3 text-xs gap-1.5"
+          <Select
+            value={rule}
+            onValueChange={(v) => onRuleChange(v as HarmonyRule)}
           >
-            {includeOtherAcc ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-            {includeOtherAcc ? "Con otros acc." : "Sin otros acc."}
-          </Button>
-        )}
+            <SelectTrigger className="h-9 bg-[#f7f6f2] border-border/70 text-xs font-medium" aria-label="Regla de armonía cromática">
+              <SelectValue placeholder="Armonía" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(HARMONY_LABELS) as HarmonyRule[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {HARMONY_LABELS[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={season}
+            onValueChange={(v) => onSeasonChange(v as Season)}
+          >
+            <SelectTrigger className="h-9 bg-[#f7f6f2] border-border/70 text-xs font-medium" aria-label="Temporada">
+              <SelectValue placeholder="Temporada" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SEASON_LABELS) as Season[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {SEASON_LABELS[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Clean Single-Line Optional Pieces Row */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+          <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground mr-1">
+            Incluir:
+          </span>
+          <button
+            type="button"
+            aria-pressed={includeOuter}
+            onClick={onToggleIncludeOuter}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+              includeOuter
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-white text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Layers className="h-3 w-3" />
+            Capa
+          </button>
+          <button
+            type="button"
+            aria-pressed={includeCap}
+            onClick={() => onToggleAccessoryKind("cap")}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+              includeCap
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-white text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {includeCap ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+            Gorra
+          </button>
+          <button
+            type="button"
+            aria-pressed={includeBag}
+            onClick={() => onToggleAccessoryKind("bag")}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+              includeBag
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-white text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {includeBag ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+            Bolsa
+          </button>
+          {hasOtherAccInWardrobe && (
+            <button
+              type="button"
+              aria-pressed={includeOtherAcc}
+              onClick={() => onToggleAccessoryKind("other")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors cursor-pointer",
+                includeOtherAcc
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-white text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {includeOtherAcc ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+              Otros
+            </button>
+          )}
+          {lockedCount > 0 && (
+            <button
+              type="button"
+              onClick={onClearLocks}
+              className="ml-auto inline-flex h-7 items-center gap-1 rounded-full border border-[#204ce5]/30 bg-[#204ce5]/10 px-2.5 text-xs font-medium text-[#204ce5] transition-colors hover:bg-[#204ce5]/15 cursor-pointer"
+              title="Desbloquear todas las prendas fijadas"
+            >
+              <Lock className="h-3 w-3" />
+              {lockedCount} · Soltar
+            </button>
+          )}
+        </div>
       </div>
 
       {!outfit ? (
@@ -350,14 +394,16 @@ export function DailyOutfitView({
           </p>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr] items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[380px_1fr] items-start">
           {/* LEFT: Visual Flat-Lay Lookbook Board */}
-          <OutfitBoard
-            outfit={outfit}
-            compact
-            onExpand={onExpandLookbook}
-            onInspectGarment={onInspectGarment}
-          />
+          <div>
+            <OutfitBoard
+              outfit={outfit}
+              compact
+              onExpand={onExpandLookbook}
+              onInspectGarment={onInspectGarment}
+            />
+          </div>
 
           {/* RIGHT: Score + Individual Swappable Pieces */}
           <div className="space-y-4">
@@ -385,8 +431,34 @@ export function DailyOutfitView({
                 </div>
               </div>
 
-              {/* 60-30-10 swatches */}
-              <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border pt-3 text-xs">
+              {/* 60-30-10 proportional bar + swatches */}
+              <div className="mt-4 border-t border-border pt-3 space-y-2.5">
+                <div
+                  className="flex h-2 w-full overflow-hidden rounded-full border border-black/10"
+                  aria-label="Distribución proporcional de color 60-30-10"
+                >
+                  <div
+                    style={{
+                      width: "60%",
+                      backgroundColor: outfit.score.rule603010.dominant.colorHex,
+                    }}
+                  />
+                  <div
+                    style={{
+                      width: outfit.score.rule603010.accent ? "30%" : "40%",
+                      backgroundColor: outfit.score.rule603010.secondary.colorHex,
+                    }}
+                  />
+                  {outfit.score.rule603010.accent && (
+                    <div
+                      style={{
+                        width: "10%",
+                        backgroundColor: outfit.score.rule603010.accent.colorHex,
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs">
                 <span className="flex items-center gap-2">
                   <span
                     className="h-3.5 w-3.5 rounded-full border border-black/15"
@@ -425,6 +497,7 @@ export function DailyOutfitView({
                     </span>
                   </span>
                 )}
+                </div>
               </div>
             </Card>
 
@@ -450,9 +523,15 @@ export function DailyOutfitView({
                           <button
                             type="button"
                             onClick={() => onToggleLock(slot.key, garment)}
+                            aria-label={
+                              isLocked
+                                ? `Desbloquear ${garment.name}`
+                                : `Fijar ${garment.name}`
+                            }
+                            aria-pressed={isLocked}
                             title={isLocked ? "Desbloquear prenda" : "Fijar prenda"}
                             className={cn(
-                              "rounded-md p-1.5 transition-colors cursor-pointer",
+                              "inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]",
                               isLocked
                                 ? "bg-[#204ce5] text-white"
                                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -474,8 +553,9 @@ export function DailyOutfitView({
                                 current: garment,
                               })
                             }
+                            aria-label={`Cambiar ${slot.label.toLowerCase()}`}
                             title="Cambiar prenda"
-                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                           >
                             <ArrowLeftRight className="h-3.5 w-3.5" />
                           </button>
@@ -483,8 +563,9 @@ export function DailyOutfitView({
                             <button
                               type="button"
                               onClick={onRemoveOuter}
+                              aria-label="Quitar capa del outfit"
                               title="Quitar capa del outfit"
-                              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -551,13 +632,19 @@ export function DailyOutfitView({
                           <button
                             type="button"
                             onClick={() => onToggleLockAccessory(acc)}
+                            aria-label={
+                              isAccLocked
+                                ? `Desbloquear ${acc.name}`
+                                : `Fijar ${acc.name}`
+                            }
+                            aria-pressed={isAccLocked}
                             title={
                               isAccLocked
                                 ? "Desbloquear accesorio"
                                 : "Fijar accesorio"
                             }
                             className={cn(
-                              "rounded-md p-1.5 transition-colors cursor-pointer",
+                              "inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]",
                               isAccLocked
                                 ? "bg-[#204ce5] text-white"
                                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -579,16 +666,18 @@ export function DailyOutfitView({
                                 current: acc,
                               });
                             }}
+                            aria-label={`Cambiar ${acc.name}`}
                             title="Cambiar accesorio"
-                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                           >
                             <ArrowLeftRight className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onRemoveAccessory(acc.id)}
+                            aria-label={`Quitar ${acc.name}`}
                             title="Quitar accesorio"
-                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>

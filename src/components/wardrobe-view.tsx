@@ -1,8 +1,15 @@
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Search, SlidersHorizontal, Trash2, Wand2 } from "lucide-react";
+import { Droplets, Pencil, Plus, Search, SlidersHorizontal, Trash2, Wand2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -41,6 +48,7 @@ export function WardrobeView({
   onAdd,
   onEdit,
   onDelete,
+  onToggleLaundry,
   onCombineFrom,
   onInspectGarment,
 }: WardrobeViewProps) {
@@ -52,6 +60,8 @@ export function WardrobeView({
   const [sizeFilter, setSizeFilter] = useState<string>("all");
   const [material, setMaterial] = useState<string>("all");
   const [season, setSeason] = useState<string>("all");
+  const [laundryFilter, setLaundryFilter] = useState<"all" | "available" | "laundry">("all");
+  const [pendingDelete, setPendingDelete] = useState<Garment | null>(null);
 
   const groupCounts = useMemo(() => {
     const counts = new Map<ClosetGroup, number>();
@@ -83,10 +93,17 @@ export function WardrobeView({
     [wardrobe]
   );
 
+  const laundryCount = useMemo(
+    () => wardrobe.filter((g) => g.inLaundry).length,
+    [wardrobe]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return wardrobe.filter((g) => {
       if (activeGroup !== "all" && getClosetGroup(g) !== activeGroup) return false;
+      if (laundryFilter === "available" && g.inLaundry) return false;
+      if (laundryFilter === "laundry" && !g.inLaundry) return false;
       if (colorFamily !== "all" && g.colorFamily !== colorFamily) return false;
       if (fitFilter !== "all" && g.fit !== fitFilter) return false;
       if (sizeFilter !== "all" && g.size !== sizeFilter) return false;
@@ -103,14 +120,17 @@ export function WardrobeView({
       }
       return true;
     });
-  }, [wardrobe, query, activeGroup, colorFamily, fitFilter, sizeFilter, material, season]);
+  }, [wardrobe, query, activeGroup, laundryFilter, colorFamily, fitFilter, sizeFilter, material, season]);
 
   const hasExtraFilters =
     colorFamily !== "all" ||
     fitFilter !== "all" ||
     sizeFilter !== "all" ||
     material !== "all" ||
-    season !== "all";
+    season !== "all" ||
+    laundryFilter !== "all";
+
+  const isFiltered = hasExtraFilters || activeGroup !== "all" || query.trim().length > 0;
 
   const clearExtraFilters = () => {
     setColorFamily("all");
@@ -118,81 +138,59 @@ export function WardrobeView({
     setSizeFilter("all");
     setMaterial("all");
     setSeason("all");
+    setLaundryFilter("all");
   };
 
   return (
     <div className="space-y-5 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            {wardrobe.length} prendas · Haz clic en cualquier foto para ampliarla
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground truncate">
+            {isFiltered
+              ? `${filtered.length} de ${wardrobe.length} prendas`
+              : `${wardrobe.length} prendas`}
+            {laundryCount > 0 ? ` · ${laundryCount} lavandería` : ""}
           </p>
-          <h2 className="font-display text-3xl font-bold tracking-tight text-foreground">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Mi Armario
           </h2>
         </div>
 
-        <Button variant="accent" onClick={onAdd}>
+        <Button variant="accent" size="sm" onClick={onAdd} className="shrink-0 h-9 px-3.5">
           <Plus className="h-4 w-4" />
-          Añadir prenda
+          <span>Añadir</span>
         </Button>
       </div>
 
-      {/* Category Pill Tabs (matches user's real folders!) */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => setActiveGroup("all")}
-          className={cn(
-            "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
-            activeGroup === "all"
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-white text-foreground hover:border-foreground/40"
-          )}
-        >
-          Todo <span className="ml-1 opacity-70 font-mono">{wardrobe.length}</span>
-        </button>
-
-        {activeGroupsList.map((grp) => {
-          const active = activeGroup === grp;
-          return (
-            <button
-              key={grp}
-              type="button"
-              onClick={() => setActiveGroup(grp)}
-              className={cn(
-                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
-                active
-                  ? "border-[#204ce5] bg-[#204ce5] text-white"
-                  : "border-border bg-white text-foreground hover:border-foreground/40"
-              )}
-            >
-              {CLOSET_GROUP_LABELS[grp]}{" "}
-              <span className="ml-1 opacity-75 font-mono">
-                {groupCounts.get(grp)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search + Collapsible Extra Filters */}
-      <div className="space-y-3">
+      {/* Search + Category Pills */}
+      <div className="space-y-2.5">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Buscar marca, color, prenda..."
+              aria-label="Buscar prendas en el armario"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="pl-9 bg-white"
+              className="pl-9 pr-8 bg-white"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <Button
             variant={showFilters || hasExtraFilters ? "default" : "outline"}
             onClick={() => setShowFilters((p) => !p)}
+            aria-label="Mostrar u ocultar filtros"
           >
             <SlidersHorizontal className="h-4 w-4" />
             <span className="hidden sm:inline">Filtros</span>
@@ -200,6 +198,43 @@ export function WardrobeView({
               <span className="ml-1 h-2 w-2 rounded-full bg-[#204ce5]" />
             )}
           </Button>
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button
+            type="button"
+            onClick={() => setActiveGroup("all")}
+            className={cn(
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+              activeGroup === "all"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-white text-foreground hover:border-foreground/40"
+            )}
+          >
+            Todo <span className="ml-1 opacity-70 font-mono">{wardrobe.length}</span>
+          </button>
+
+          {activeGroupsList.map((grp) => {
+            const active = activeGroup === grp;
+            return (
+              <button
+                key={grp}
+                type="button"
+                onClick={() => setActiveGroup(grp)}
+                className={cn(
+                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  active
+                    ? "border-[#204ce5] bg-[#204ce5] text-white"
+                    : "border-border bg-white text-foreground hover:border-foreground/40"
+                )}
+              >
+                {CLOSET_GROUP_LABELS[grp]}{" "}
+                <span className="ml-1 opacity-75 font-mono">
+                  {groupCounts.get(grp)}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {showFilters && (
@@ -262,7 +297,7 @@ export function WardrobeView({
               </Select>
 
               <Select value={season} onValueChange={setSeason}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="h-8 text-xs" aria-label="Filtrar por temporada">
                   <SelectValue placeholder="Temporada" />
                 </SelectTrigger>
                 <SelectContent>
@@ -272,6 +307,20 @@ export function WardrobeView({
                       {SEASON_LABELS[s]}
                     </SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={laundryFilter}
+                onValueChange={(v) => setLaundryFilter(v as "all" | "available" | "laundry")}
+              >
+                <SelectTrigger className="h-8 text-xs" aria-label="Filtrar por disponibilidad">
+                  <SelectValue placeholder="Estado" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas (estado)</SelectItem>
+                  <SelectItem value="available">Solo disponibles</SelectItem>
+                  <SelectItem value="laundry">En lavandería ({laundryCount})</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -310,29 +359,41 @@ export function WardrobeView({
               key={g.id}
               className="group flex flex-col overflow-hidden transition-all hover:border-foreground/35 [content-visibility:auto] [contain-intrinsic-size:auto_290px]"
             >
-              <div className="p-2.5 pb-0">
-                <GarmentVisual
-                  silhouette={g.silhouette}
-                  colorHex={g.colorHex}
-                  material={g.material}
-                  photoUrl={g.photoUrl}
-                  backPhotoUrl={g.backPhotoUrl}
-                  alt={g.name}
-                  size="md"
-                  priority={idx < 8 ? "eager" : "lazy"}
-                  className="h-44 sm:h-48"
-                  onZoom={() => onInspectGarment(g)}
-                />
+              <div className="relative p-2.5 pb-0">
+                <div className="rounded-lg bg-[#f7f6f2] p-1">
+                  <GarmentVisual
+                    silhouette={g.silhouette}
+                    colorHex={g.colorHex}
+                    material={g.material}
+                    photoUrl={g.photoUrl}
+                    backPhotoUrl={g.backPhotoUrl}
+                    alt={g.name}
+                    size="md"
+                    priority={idx < 8 ? "eager" : "lazy"}
+                    className={cn("h-44 sm:h-48 border-0 bg-transparent transition-opacity", g.inLaundry && "opacity-55")}
+                    onZoom={() => onInspectGarment(g)}
+                  />
+                </div>
+                {g.inLaundry && (
+                  <Badge
+                    variant="secondary"
+                    className="pointer-events-none absolute left-4 top-4 gap-1 bg-white/90 text-[10px] shadow-xs"
+                  >
+                    <Droplets className="h-2.5 w-2.5 text-[#204ce5]" />
+                    En lavandería
+                  </Badge>
+                )}
               </div>
 
               <CardContent className="flex flex-1 flex-col p-3 pt-2.5">
                 <div className="flex items-start justify-between gap-1.5">
-                  <h4
+                  <button
+                    type="button"
                     onClick={() => onInspectGarment(g)}
-                    className="line-clamp-1 text-sm font-semibold text-foreground cursor-pointer hover:text-[#204ce5]"
+                    className="line-clamp-1 text-left text-sm font-semibold text-foreground cursor-pointer hover:text-[#204ce5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5] rounded"
                   >
                     {g.name}
-                  </h4>
+                  </button>
                   <span
                     className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
                     style={{ backgroundColor: g.colorHex }}
@@ -350,7 +411,7 @@ export function WardrobeView({
                   <button
                     type="button"
                     onClick={() => onCombineFrom(g.id)}
-                    className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-[#204ce5] hover:text-white cursor-pointer"
+                    className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-[#204ce5] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                   >
                     <Wand2 className="h-3 w-3" />
                     Combinar
@@ -364,17 +425,38 @@ export function WardrobeView({
                     )}
                     <button
                       type="button"
+                      onClick={() => onToggleLaundry(g.id)}
+                      aria-label={
+                        g.inLaundry
+                          ? `Sacar ${g.name} de lavandería`
+                          : `Enviar ${g.name} a lavandería`
+                      }
+                      aria-pressed={Boolean(g.inLaundry)}
+                      title={g.inLaundry ? "Marcar disponible" : "Enviar a lavandería"}
+                      className={cn(
+                        "inline-flex h-7 w-7 items-center justify-center rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]",
+                        g.inLaundry
+                          ? "bg-[#204ce5]/10 text-[#204ce5]"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      )}
+                    >
+                      <Droplets className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onEdit(g)}
+                      aria-label={`Editar ${g.name}`}
                       title="Editar"
-                      className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDelete(g.id)}
+                      onClick={() => setPendingDelete(g)}
+                      aria-label={`Eliminar ${g.name}`}
                       title="Eliminar"
-                      className="rounded p-1 text-muted-foreground hover:bg-red-50 hover:text-[#c82d26] cursor-pointer"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-red-50 hover:text-[#c82d26] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -385,6 +467,39 @@ export function WardrobeView({
           ))}
         </div>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-bold">
+              ¿Eliminar prenda?
+            </DialogTitle>
+            <DialogDescription>
+              Se eliminará <span className="font-medium text-foreground">{pendingDelete?.name}</span> de tu armario. Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setPendingDelete(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (pendingDelete) {
+                  onDelete(pendingDelete.id);
+                  setPendingDelete(null);
+                }
+              }}
+            >
+              Eliminar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

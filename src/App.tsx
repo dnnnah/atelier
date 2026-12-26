@@ -11,7 +11,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DailyOutfitView } from "@/components/daily-outfit-view";
 import { GarmentLightbox } from "@/components/garment-lightbox";
@@ -148,6 +148,8 @@ export default function App() {
 
   const [lightboxGarment, setLightboxGarment] = useState<Garment | null>(null);
   const [lookbookOpen, setLookbookOpen] = useState(false);
+  const [savedSheetOpen, setSavedSheetOpen] = useState(false);
+  const [confirmDeleteSavedId, setConfirmDeleteSavedId] = useState<string | null>(null);
 
   const regenerate = useCallback(
     (overrides?: {
@@ -472,6 +474,7 @@ export default function App() {
       score,
     });
     setActiveTab("daily");
+    setSavedSheetOpen(false);
   };
 
   const handleSaveGarment = (garment: Garment) => {
@@ -523,6 +526,7 @@ export default function App() {
     setLocked(nextLocked);
     regenerate({ locked: nextLocked });
     setActiveTab("daily");
+    setSavedSheetOpen(false);
   };
 
   const handleApplyDesigner = (id: DesignerHouseId) => {
@@ -530,31 +534,71 @@ export default function App() {
     setLocked({});
     regenerate({ designerId: id, locked: {} });
     setActiveTab("daily");
+    setSavedSheetOpen(false);
   };
 
   return (
     <TooltipProvider>
       <div className="min-h-screen text-foreground">
-        {/* Bold Streetwear Header */}
-        <header className="sticky top-0 z-40 border-b border-border bg-white/95 backdrop-blur-md">
-          <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        {/* Clean Studio Header (non-fixed) */}
+        <header className="border-b border-border bg-white">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <button
               type="button"
               onClick={() => setActiveTab("daily")}
-              className="flex items-center gap-2 text-left cursor-pointer"
+              className="flex items-center gap-2 text-left cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
             >
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary font-display text-sm font-bold text-white">
                 A
               </span>
-              <span className="font-display text-lg font-bold tracking-[0.06em] text-foreground">
+              <span className="font-display text-base font-bold tracking-[0.06em] text-foreground sm:text-lg">
                 ATELIER
               </span>
-              <Badge variant="accent" className="hidden sm:inline-flex text-[10px]">
+              <Badge variant="accent" className="hidden md:inline-flex text-[10px]">
                 CLOSET
               </Badge>
             </button>
 
-            <Sheet>
+            {/* Desktop Integrated Nav */}
+            <nav
+              aria-label="Navegación principal"
+              className="hidden md:flex items-center gap-1 rounded-full border border-border bg-[#f7f6f2] p-1"
+            >
+              {(
+                [
+                  { id: "daily", label: "Outfit", icon: Sparkles },
+                  { id: "wardrobe", label: `Armario (${wardrobe.length})`, icon: Shirt },
+                  { id: "color", label: "Combinar", icon: Palette },
+                  { id: "designers", label: "Estilos", icon: BookOpen },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5] ${
+                      active
+                        ? "bg-[#204ce5] text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <Sheet
+              open={savedSheetOpen}
+              onOpenChange={(open) => {
+                setSavedSheetOpen(open);
+                if (!open) setConfirmDeleteSavedId(null);
+              }}
+            >
               <SheetTrigger asChild>
                 <Button variant="outline" size="sm">
                   <Bookmark className="h-3.5 w-3.5" />
@@ -613,18 +657,40 @@ export default function App() {
                           >
                             Ver look
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() =>
-                              setSavedOutfits((prev) =>
-                                prev.filter((o) => o.id !== saved.id)
-                              )
-                            }
-                            aria-label="Eliminar outfit"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {confirmDeleteSavedId === saved.id ? (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                className="h-8 px-2.5 text-xs"
+                                onClick={() => {
+                                  setSavedOutfits((prev) =>
+                                    prev.filter((o) => o.id !== saved.id)
+                                  );
+                                  setConfirmDeleteSavedId(null);
+                                }}
+                              >
+                                Eliminar
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 px-2 text-xs"
+                                onClick={() => setConfirmDeleteSavedId(null)}
+                              >
+                                No
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setConfirmDeleteSavedId(saved.id)}
+                              aria-label="Eliminar outfit"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </div>
                       </Card>
                     ))
@@ -636,28 +702,8 @@ export default function App() {
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-7xl px-4 py-5 pb-24 sm:px-6 sm:py-6 md:pb-10 lg:px-8">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AppTab)}>
-            <div className="overflow-x-auto pb-1">
-              <TabsList className="w-full justify-start sm:w-auto">
-                <TabsTrigger value="daily" className="gap-1.5 font-semibold">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Outfit
-                </TabsTrigger>
-                <TabsTrigger value="wardrobe" className="gap-1.5 font-semibold">
-                  <Shirt className="h-3.5 w-3.5" />
-                  Armario ({wardrobe.length})
-                </TabsTrigger>
-                <TabsTrigger value="color" className="gap-1.5 font-semibold">
-                  <Palette className="h-3.5 w-3.5" />
-                  Color
-                </TabsTrigger>
-                <TabsTrigger value="designers" className="gap-1.5 font-semibold">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Guía
-                </TabsTrigger>
-              </TabsList>
-            </div>
 
             <TabsContent value="daily">
               <DailyOutfitView
@@ -693,6 +739,7 @@ export default function App() {
                 onRemoveAccessory={handleRemoveAccessory}
                 onSwapAccessory={handleSwapAccessory}
                 onToggleLockAccessory={handleToggleLockAccessory}
+                onClearLocks={() => setLocked({})}
                 onSaveOutfit={handleSaveOutfit}
                 onInspectGarment={(g) => setLightboxGarment(g)}
                 onExpandLookbook={() => setLookbookOpen(true)}
@@ -773,6 +820,40 @@ export default function App() {
             onSave={handleSaveGarment}
           />
         </Suspense>
+        {/* Mobile Fixed Bottom Navigation (Thumb-Zone) */}
+        <nav
+          aria-label="Navegación móvil"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 backdrop-blur-md md:hidden"
+        >
+          <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+            {(
+              [
+                { id: "daily", label: "Outfit", icon: Sparkles },
+                { id: "wardrobe", label: "Armario", icon: Shirt },
+                { id: "color", label: "Combinar", icon: Palette },
+                { id: "designers", label: "Estilos", icon: BookOpen },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#204ce5]/10 text-[#204ce5]"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </div>
     </TooltipProvider>
   );
