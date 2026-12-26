@@ -7,7 +7,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { GarmentVisual } from "@/components/garment-visual";
 import { DESIGNER_MAP } from "@/data/designers";
+import { getClosetGroup } from "@/lib/closet-groups";
 import { Garment, GeneratedOutfit } from "@/types/closet";
 
 interface OutfitBoardProps {
@@ -24,9 +26,18 @@ export function OutfitBoard({
   onExpand,
   onInspectGarment,
 }: OutfitBoardProps) {
-  const { outer, top, bottom, shoes } = outfit.slots;
+  const { outer, top, bottom, dress, shoes, accessories = [] } = outfit.slots;
   const hasTopRow = Boolean(outer || top);
   const designer = DESIGNER_MAP[outfit.designerId];
+
+  const getAccessoryLabel = (g: Garment) => {
+    const group = getClosetGroup(g);
+    if (group === "bolsas") return "Bolsa";
+    const t = `${g.type} ${g.name}`.toLowerCase();
+    if (t.includes("paliacate") || t.includes("bandana")) return "Paliacate";
+    if (t.includes("gorra")) return "Gorra";
+    return "Accesorio";
+  };
 
   const renderPiece = (g: Garment, label: string, imgHeight: string) => (
     <button
@@ -36,11 +47,22 @@ export function OutfitBoard({
       className="group relative flex flex-col items-center justify-center rounded-lg bg-white p-2.5 border border-border/70 transition-all hover:border-foreground/40 cursor-pointer"
       title={`Ampliar ${g.name}`}
     >
-      <img
-        src={g.photoUrl}
-        alt={g.name}
-        className={`${imgHeight} w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]`}
-      />
+      {g.photoUrl ? (
+        <img
+          src={g.photoUrl}
+          alt={g.name}
+          className={`${imgHeight} w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]`}
+        />
+      ) : (
+        <GarmentVisual
+          silhouette={g.silhouette}
+          colorHex={g.colorHex}
+          material={g.material}
+          alt={g.name}
+          size="md"
+          className={`${imgHeight} w-full border-0 bg-transparent`}
+        />
+      )}
       <span className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
@@ -71,35 +93,53 @@ export function OutfitBoard({
 
         {/* Vertical head-to-toe flat-lay grid */}
         <div className="flex flex-col gap-2.5">
-          {hasTopRow && (
-            <div
-              className={
-                outer && top
-                  ? "grid grid-cols-2 gap-2.5"
-                  : "grid grid-cols-1"
-              }
-            >
-              {top &&
-                renderPiece(
-                  top,
-                  "Top",
-                  compact ? "h-36 sm:h-40" : "h-52 sm:h-60"
-                )}
+          {dress ? (
+            <div className={outer ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-1"}>
+              {renderPiece(
+                dress,
+                "Vestido",
+                compact ? "h-44 sm:h-52" : "h-64 sm:h-72"
+              )}
               {outer &&
                 renderPiece(
                   outer,
                   "Capa",
-                  compact ? "h-36 sm:h-40" : "h-52 sm:h-60"
+                  compact ? "h-44 sm:h-52" : "h-64 sm:h-72"
                 )}
             </div>
-          )}
+          ) : (
+            <>
+              {hasTopRow && (
+                <div
+                  className={
+                    outer && top
+                      ? "grid grid-cols-2 gap-2.5"
+                      : "grid grid-cols-1"
+                  }
+                >
+                  {top &&
+                    renderPiece(
+                      top,
+                      "Top",
+                      compact ? "h-36 sm:h-40" : "h-52 sm:h-60"
+                    )}
+                  {outer &&
+                    renderPiece(
+                      outer,
+                      "Capa",
+                      compact ? "h-36 sm:h-40" : "h-52 sm:h-60"
+                    )}
+                </div>
+              )}
 
-          {bottom &&
-            renderPiece(
-              bottom,
-              "Inferior",
-              compact ? "h-44 sm:h-52" : "h-64 sm:h-72"
-            )}
+              {bottom &&
+                renderPiece(
+                  bottom,
+                  "Inferior",
+                  compact ? "h-44 sm:h-52" : "h-64 sm:h-72"
+                )}
+            </>
+          )}
 
           {shoes &&
             renderPiece(
@@ -107,6 +147,26 @@ export function OutfitBoard({
               "Calzado",
               compact ? "h-28 sm:h-32" : "h-40 sm:h-44"
             )}
+
+          {accessories.length > 0 && (
+            <div
+              className={
+                accessories.length === 1
+                  ? "grid grid-cols-1"
+                  : accessories.length === 2
+                    ? "grid grid-cols-2 gap-2.5"
+                    : "grid grid-cols-3 gap-2.5"
+              }
+            >
+              {accessories.map((acc) =>
+                renderPiece(
+                  acc,
+                  getAccessoryLabel(acc),
+                  compact ? "h-24 sm:h-28" : "h-32 sm:h-36"
+                )
+              )}
+            </div>
+          )}
         </div>
 
         {/* Bottom 60 / 30 / 10 strip */}
