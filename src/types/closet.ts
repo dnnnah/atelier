@@ -8,31 +8,43 @@ export type Category =
 
 export type ClosetGroup =
   | "playeras"
+  | "camisas"
   | "sueteres"
   | "sobrecamisas"
+  | "chamarras"
   | "pantalones"
   | "pants"
   | "shorts"
-  | "calzado";
+  | "calzado"
+  | "gorras"
+  | "bolsas";
 
 export const CLOSET_GROUP_LABELS: Record<ClosetGroup, string> = {
   playeras: "Playeras",
+  camisas: "Camisas",
   sueteres: "Suéteres y Sudaderas",
   sobrecamisas: "Sobrecamisas",
+  chamarras: "Chamarras y Chalecos",
   pantalones: "Pantalones",
   pants: "Pants",
   shorts: "Shorts y Jorts",
   calzado: "Calzado",
+  gorras: "Gorras y Paliacates",
+  bolsas: "Bolsas",
 };
 
 export const CLOSET_GROUP_ORDER: ClosetGroup[] = [
   "playeras",
+  "camisas",
   "sueteres",
   "sobrecamisas",
+  "chamarras",
   "pantalones",
   "pants",
   "shorts",
   "calzado",
+  "gorras",
+  "bolsas",
 ];
 
 export type Season = "primavera" | "verano" | "otono" | "invierno" | "todo";
@@ -78,6 +90,7 @@ export type SilhouetteKey =
   | "sneaker"
   | "heel"
   | "bag"
+  | "cap"
   | "scarf"
   | "belt";
 
@@ -167,7 +180,7 @@ export interface GeneratedOutfit {
     bottom?: Garment;
     dress?: Garment;
     shoes?: Garment;
-    accessory?: Garment;
+    accessories?: Garment[];
   };
   score: OutfitScoreBreakdown;
 }
@@ -313,6 +326,8 @@ export const GARMENT_TYPES_BY_CATEGORY: Record<
     { type: "Tacón / Slingback", silhouette: "heel" },
   ],
   accesorios: [
+    { type: "Gorra", silhouette: "cap" },
+    { type: "Paliacate / Bandana", silhouette: "scarf" },
     { type: "Bolso de mano", silhouette: "bag" },
     { type: "Pañuelo / Bufanda", silhouette: "scarf" },
     { type: "Cinturón", silhouette: "belt" },
