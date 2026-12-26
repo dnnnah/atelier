@@ -10,6 +10,7 @@ import {
 import { GarmentVisual } from "@/components/garment-visual";
 import { DESIGNER_MAP } from "@/data/designers";
 import { getClosetGroup } from "@/lib/closet-groups";
+import { getThumbUrl } from "@/lib/utils";
 import { Garment, GeneratedOutfit } from "@/types/closet";
 
 interface OutfitBoardProps {
@@ -39,35 +40,41 @@ export function OutfitBoard({
     return "Accesorio";
   };
 
-  const renderPiece = (g: Garment, label: string, imgHeight: string) => (
-    <button
-      key={g.id}
-      type="button"
-      onClick={() => onInspectGarment?.(g)}
-      className="group relative flex flex-col items-center justify-center rounded-lg bg-white p-2.5 border border-border/70 transition-all hover:border-foreground/40 cursor-pointer"
-      title={`Ampliar ${g.name}`}
-    >
-      {g.photoUrl ? (
-        <img
-          src={g.photoUrl}
-          alt={g.name}
-          className={`${imgHeight} w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]`}
-        />
-      ) : (
-        <GarmentVisual
-          silhouette={g.silhouette}
-          colorHex={g.colorHex}
-          material={g.material}
-          alt={g.name}
-          size="md"
-          className={`${imgHeight} w-full border-0 bg-transparent`}
-        />
-      )}
-      <span className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </span>
-    </button>
-  );
+  const renderPiece = (g: Garment, label: string, imgHeight: string, isHero = false) => {
+    const src = compact ? getThumbUrl(g.photoUrl) : g.photoUrl;
+    return (
+      <button
+        key={g.id}
+        type="button"
+        onClick={() => onInspectGarment?.(g)}
+        className="group relative flex flex-col items-center justify-center rounded-lg bg-white p-2.5 border border-border/70 transition-all hover:border-foreground/40 cursor-pointer"
+        title={`Ampliar ${g.name}`}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={g.name}
+            loading="eager"
+            fetchPriority={isHero ? "high" : undefined}
+            decoding="async"
+            className={`${imgHeight} w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]`}
+          />
+        ) : (
+          <GarmentVisual
+            silhouette={g.silhouette}
+            colorHex={g.colorHex}
+            material={g.material}
+            alt={g.name}
+            size="md"
+            className={`${imgHeight} w-full border-0 bg-transparent`}
+          />
+        )}
+        <span className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          {label}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -98,7 +105,8 @@ export function OutfitBoard({
               {renderPiece(
                 dress,
                 "Vestido",
-                compact ? "h-44 sm:h-52" : "h-64 sm:h-72"
+                compact ? "h-44 sm:h-52" : "h-64 sm:h-72",
+                true
               )}
               {outer &&
                 renderPiece(
@@ -121,7 +129,8 @@ export function OutfitBoard({
                     renderPiece(
                       top,
                       "Top",
-                      compact ? "h-36 sm:h-40" : "h-52 sm:h-60"
+                      compact ? "h-36 sm:h-40" : "h-52 sm:h-60",
+                      true
                     )}
                   {outer &&
                     renderPiece(

@@ -500,6 +500,7 @@ export function DailyOutfitView({
                         backPhotoUrl={garment.backPhotoUrl}
                         alt={garment.name}
                         size="lg"
+                        priority="eager"
                         className="h-44"
                         onZoom={() => onInspectGarment(garment)}
                       />

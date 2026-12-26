@@ -58,6 +58,8 @@ export function GarmentLightbox({
                 key={activeUrl}
                 src={activeUrl}
                 alt={showBack ? `${garment.name} (espalda)` : garment.name}
+                loading="eager"
+                fetchPriority="high"
                 decoding="async"
                 className="max-h-[300px] sm:max-h-[380px] md:max-h-[420px] w-full object-contain"
               />

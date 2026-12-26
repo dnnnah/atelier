@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Bookmark, Palette, Shirt, Sparkles, Trash2, BookOpen } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,13 +13,22 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ColorStudioView } from "@/components/color-studio-view";
 import { DailyOutfitView } from "@/components/daily-outfit-view";
-import { DesignersGuideView } from "@/components/designers-guide-view";
-import { GarmentFormSheet } from "@/components/garment-form-sheet";
 import { GarmentLightbox } from "@/components/garment-lightbox";
 import { OutfitLookbookModal } from "@/components/outfit-lookbook-modal";
-import { WardrobeView } from "@/components/wardrobe-view";
+
+const ColorStudioView = lazy(() =>
+  import("@/components/color-studio-view").then((m) => ({ default: m.ColorStudioView }))
+);
+const DesignersGuideView = lazy(() =>
+  import("@/components/designers-guide-view").then((m) => ({ default: m.DesignersGuideView }))
+);
+const GarmentFormSheet = lazy(() =>
+  import("@/components/garment-form-sheet").then((m) => ({ default: m.GarmentFormSheet }))
+);
+const WardrobeView = lazy(() =>
+  import("@/components/wardrobe-view").then((m) => ({ default: m.WardrobeView }))
+);
 import { DESIGNER_MAP } from "@/data/designers";
 import { STARTER_WARDROBE } from "@/data/starter-wardrobe";
 import { useLocalStorage } from "@/hooks/use-local-storage";
@@ -692,42 +701,48 @@ export default function App() {
             </TabsContent>
 
             <TabsContent value="wardrobe">
-              <WardrobeView
-                wardrobe={wardrobe}
-                onAdd={() => {
-                  setEditingGarment(null);
-                  setSheetOpen(true);
-                }}
-                onEdit={(g) => {
-                  setEditingGarment(g);
-                  setSheetOpen(true);
-                }}
-                onDelete={handleDeleteGarment}
-                onToggleLaundry={handleToggleLaundry}
-                onCombineFrom={(id) => {
-                  setStudioAnchorId(id);
-                  setActiveTab("color");
-                }}
-                onInspectGarment={(g) => setLightboxGarment(g)}
-              />
+              <Suspense fallback={null}>
+                <WardrobeView
+                  wardrobe={wardrobe}
+                  onAdd={() => {
+                    setEditingGarment(null);
+                    setSheetOpen(true);
+                  }}
+                  onEdit={(g) => {
+                    setEditingGarment(g);
+                    setSheetOpen(true);
+                  }}
+                  onDelete={handleDeleteGarment}
+                  onToggleLaundry={handleToggleLaundry}
+                  onCombineFrom={(id) => {
+                    setStudioAnchorId(id);
+                    setActiveTab("color");
+                  }}
+                  onInspectGarment={(g) => setLightboxGarment(g)}
+                />
+              </Suspense>
             </TabsContent>
 
             <TabsContent value="color">
-              <ColorStudioView
-                wardrobe={wardrobe}
-                anchorId={studioAnchorId}
-                designerId={designerId}
-                onSelectAnchor={setStudioAnchorId}
-                onBuildOutfitWithPair={handleBuildOutfitWithPair}
-                onInspectGarment={(g) => setLightboxGarment(g)}
-              />
+              <Suspense fallback={null}>
+                <ColorStudioView
+                  wardrobe={wardrobe}
+                  anchorId={studioAnchorId}
+                  designerId={designerId}
+                  onSelectAnchor={setStudioAnchorId}
+                  onBuildOutfitWithPair={handleBuildOutfitWithPair}
+                  onInspectGarment={(g) => setLightboxGarment(g)}
+                />
+              </Suspense>
             </TabsContent>
 
             <TabsContent value="designers">
-              <DesignersGuideView
-                activeDesignerId={designerId}
-                onApplyDesigner={handleApplyDesigner}
-              />
+              <Suspense fallback={null}>
+                <DesignersGuideView
+                  activeDesignerId={designerId}
+                  onApplyDesigner={handleApplyDesigner}
+                />
+              </Suspense>
             </TabsContent>
           </Tabs>
         </main>
@@ -750,12 +765,14 @@ export default function App() {
           onInspectGarment={(g) => setLightboxGarment(g)}
         />
 
-        <GarmentFormSheet
-          open={sheetOpen}
-          onOpenChange={setSheetOpen}
-          initialGarment={editingGarment}
-          onSave={handleSaveGarment}
-        />
+        <Suspense fallback={null}>
+          <GarmentFormSheet
+            open={sheetOpen}
+            onOpenChange={setSheetOpen}
+            initialGarment={editingGarment}
+            onSave={handleSaveGarment}
+          />
+        </Suspense>
       </div>
     </TooltipProvider>
   );
