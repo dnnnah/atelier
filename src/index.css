@@ -76,8 +76,11 @@
     margin: 0;
     min-height: 100vh;
     background-color: var(--background);
-    background-image: radial-gradient(rgba(17, 17, 17, 0.04) 1px, transparent 1px);
-    background-size: 20px 20px;
+    color: var(--foreground);
+  }
+
+  ::selection {
+    background-color: rgba(32, 76, 229, 0.16);
     color: var(--foreground);
   }
 }
