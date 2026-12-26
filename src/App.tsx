@@ -65,22 +65,55 @@ export default function App() {
       // ignore storage errors
     }
     setWardrobe((prev) => {
-      const cleaned = prev.filter(
-        (g) =>
-          g.brand !== "Pendiente de foto" &&
-          g.brand !== "Cápsula base" &&
-          !g.id.startsWith("g-coat-") &&
-          !g.id.startsWith("g-trench-") &&
-          !g.id.startsWith("g-blazer-") &&
-          !g.id.startsWith("g-jacket-") &&
-          !g.id.startsWith("g-trouser-") &&
-          !g.id.startsWith("g-jeans-") &&
-          !g.id.startsWith("g-skirt-") &&
-          !g.id.startsWith("g-dress-") &&
-          !g.id.startsWith("g-shoe-") &&
-          !g.id.startsWith("g-acc-")
-      );
-      return cleaned.length === prev.length ? prev : cleaned;
+      let changed = false;
+      const cleaned = prev
+        .filter(
+          (g) =>
+            g.brand !== "Pendiente de foto" &&
+            g.brand !== "Cápsula base" &&
+            !g.id.startsWith("g-coat-") &&
+            !g.id.startsWith("g-trench-") &&
+            !g.id.startsWith("g-blazer-") &&
+            !g.id.startsWith("g-jacket-") &&
+            !g.id.startsWith("g-trouser-") &&
+            !g.id.startsWith("g-jeans-") &&
+            !g.id.startsWith("g-skirt-") &&
+            !g.id.startsWith("g-dress-") &&
+            !g.id.startsWith("g-shoe-") &&
+            !g.id.startsWith("g-acc-")
+        )
+        .map((g) => {
+          const toWebp = (url?: string) =>
+            url && url.startsWith("/img/") && url.endsWith(".jpeg")
+              ? url.replace(/\.jpeg$/, ".webp")
+              : url;
+          const nextPhotoUrl = toWebp(g.photoUrl);
+          const nextBackPhotoUrl =
+            g.id === "pl-ca-s-vyb" ? undefined : toWebp(g.backPhotoUrl);
+          const nextNotes =
+            g.id === "pl-ca-s-vyb" &&
+            g.notes?.includes("Potential Research")
+              ? "Manga ranglán verde oliva con cuerpo crudo y detalle 'Standard' al frente."
+              : g.notes;
+
+          if (
+            nextPhotoUrl !== g.photoUrl ||
+            nextBackPhotoUrl !== g.backPhotoUrl ||
+            nextNotes !== g.notes
+          ) {
+            changed = true;
+            return {
+              ...g,
+              photoUrl: nextPhotoUrl,
+              backPhotoUrl: nextBackPhotoUrl,
+              notes: nextNotes,
+            };
+          }
+          return g;
+        });
+
+      if (cleaned.length !== prev.length) changed = true;
+      return changed ? cleaned : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

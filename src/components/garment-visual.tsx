@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Maximize2, RotateCw } from "lucide-react";
 import { isLightColor } from "@/lib/color-engine";
 import { cn } from "@/lib/utils";
@@ -470,6 +470,17 @@ export function GarmentVisual({
 }: GarmentVisualProps) {
   const [showBack, setShowBack] = useState(false);
 
+  useEffect(() => {
+    setShowBack(false);
+  }, [photoUrl, backPhotoUrl]);
+
+  const preloadBack = () => {
+    if (backPhotoUrl) {
+      const img = new Image();
+      img.src = backPhotoUrl;
+    }
+  };
+
   const sizeClass =
     size === "sm"
       ? "h-14 w-14"
@@ -480,50 +491,54 @@ export function GarmentVisual({
   const activePhoto = showBack && backPhotoUrl ? backPhotoUrl : photoUrl;
 
   if (activePhoto) {
+    const imgElement = (
+      <img
+        key={activePhoto}
+        src={activePhoto}
+        alt={showBack && backPhotoUrl ? `${alt} (espalda)` : alt}
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-contain object-center p-1.5 transition-transform duration-300 group-hover/visual:scale-[1.03]"
+      />
+    );
+
     return (
       <div
-        onClick={onZoom}
-        role={onZoom ? "button" : undefined}
-        tabIndex={onZoom ? 0 : undefined}
-        onKeyDown={
-          onZoom
-            ? (e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onZoom();
-                }
-              }
-            : undefined
-        }
+        onPointerEnter={preloadBack}
         className={cn(
           "group/visual relative overflow-hidden rounded-lg bg-white border border-border/70",
-          onZoom && "cursor-zoom-in transition-colors hover:border-foreground/40",
+          onZoom && "transition-colors hover:border-foreground/40",
           sizeClass,
           className
         )}
       >
-        <img
-          src={activePhoto}
-          alt={showBack && backPhotoUrl ? `${alt} (espalda)` : alt}
-          className="h-full w-full object-contain object-center p-1.5 transition-transform duration-300 group-hover/visual:scale-[1.03]"
-        />
-        {onZoom && size !== "sm" && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground opacity-0 shadow-xs transition-opacity group-hover/visual:opacity-100"
+        {onZoom ? (
+          <button
+            type="button"
+            onClick={onZoom}
+            aria-label={`Ampliar ${alt}`}
+            className="block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Maximize2 className="h-3 w-3" />
-          </span>
+            {imgElement}
+            {size !== "sm" && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground opacity-0 shadow-xs transition-opacity group-hover/visual:opacity-100"
+              >
+                <Maximize2 className="h-3 w-3" />
+              </span>
+            )}
+          </button>
+        ) : (
+          imgElement
         )}
         {backPhotoUrl && size !== "sm" && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowBack((prev) => !prev);
-            }}
+            onTouchStart={preloadBack}
+            onClick={() => setShowBack((prev) => !prev)}
             title={showBack ? "Ver frente" : "Ver espalda"}
-            className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-border/80 bg-white/95 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-xs transition-colors hover:bg-primary hover:text-primary-foreground cursor-pointer"
+            className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 rounded-full border border-border/80 bg-white/95 px-2.5 py-1 text-[10px] font-medium text-foreground shadow-xs transition-colors hover:bg-primary hover:text-primary-foreground active:scale-95 cursor-pointer"
           >
             <RotateCw className="h-2.5 w-2.5" />
             {showBack ? "Espalda" : "Frente"}
