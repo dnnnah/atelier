@@ -23,7 +23,8 @@ import { WardrobeView } from "@/components/wardrobe-view";
 import { DESIGNER_MAP } from "@/data/designers";
 import { STARTER_WARDROBE } from "@/data/starter-wardrobe";
 import { useLocalStorage } from "@/hooks/use-local-storage";
-import { getCurrentSeason, scoreOutfit } from "@/lib/color-engine";
+import { getCurrentSeason, evaluatePairCompatibility, scoreOutfit } from "@/lib/color-engine";
+import { AccessoryKind, getAccessoryKind } from "@/lib/closet-groups";
 import {
   buildOutfitSignature,
   generateDailyOutfit,
@@ -42,7 +43,7 @@ type AppTab = "daily" | "wardrobe" | "color" | "designers";
 
 export default function App() {
   const [wardrobe, setWardrobe] = useLocalStorage<Garment[]>(
-    "atelier_wardrobe_real_v6",
+    "atelier_wardrobe_real_v7",
     STARTER_WARDROBE
   );
   const [savedOutfits, setSavedOutfits] = useLocalStorage<SavedOutfit[]>(
@@ -58,6 +59,7 @@ export default function App() {
       window.localStorage.removeItem("atelier_wardrobe_v3");
       window.localStorage.removeItem("atelier_wardrobe_real_v4");
       window.localStorage.removeItem("atelier_wardrobe_real_v5");
+      window.localStorage.removeItem("atelier_wardrobe_real_v6");
       window.localStorage.removeItem("atelier_saved_outfits_v1");
     } catch {
       // ignore storage errors
@@ -87,6 +89,10 @@ export default function App() {
   const [designerId, setDesignerId] = useState<DesignerHouseId>("libre");
   const [rule, setRule] = useState<HarmonyRule>("auto");
   const [season, setSeason] = useState<Season>(() => getCurrentSeason());
+  const [includeOuter, setIncludeOuter] = useState(true);
+  const [includeCap, setIncludeCap] = useState(true);
+  const [includeBag, setIncludeBag] = useState(true);
+  const [includeOtherAcc, setIncludeOtherAcc] = useState(true);
   const [locked, setLocked] = useState<LockedSlots>({});
   const [outfit, setOutfit] = useState<GeneratedOutfit | null>(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -108,6 +114,10 @@ export default function App() {
       rule?: HarmonyRule;
       season?: Season;
       locked?: LockedSlots;
+      includeOuter?: boolean;
+      includeCap?: boolean;
+      includeBag?: boolean;
+      includeOtherAcc?: boolean;
     }) => {
       const next = generateDailyOutfit({
         wardrobe: overrides?.wardrobe ?? wardrobe,
@@ -116,12 +126,27 @@ export default function App() {
         season: overrides?.season ?? season,
         occasion: "diario",
         locked: overrides?.locked ?? locked,
+        includeOuter: overrides?.includeOuter ?? includeOuter,
+        includeCap: overrides?.includeCap ?? includeCap,
+        includeBag: overrides?.includeBag ?? includeBag,
+        includeOtherAcc: overrides?.includeOtherAcc ?? includeOtherAcc,
         excludeSignature: outfit ? buildOutfitSignature(outfit.slots) : undefined,
       });
       setOutfit(next);
       setJustSaved(false);
     },
-    [wardrobe, designerId, rule, season, locked, outfit]
+    [
+      wardrobe,
+      designerId,
+      rule,
+      season,
+      locked,
+      includeOuter,
+      includeCap,
+      includeBag,
+      includeOtherAcc,
+      outfit,
+    ]
   );
 
   useEffect(() => {
@@ -138,8 +163,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const collectPieces = (slots: GeneratedOutfit["slots"]): Garment[] =>
+    [
+      slots.outer,
+      slots.top,
+      slots.bottom,
+      slots.dress,
+      slots.shoes,
+      ...(slots.accessories ?? []),
+    ].filter((g): g is Garment => Boolean(g));
+
+  const updateOutfitSlots = (nextSlots: GeneratedOutfit["slots"]) => {
+    if (!outfit) return;
+    const pieces = collectPieces(nextSlots);
+    if (pieces.length === 0) return;
+    const score = scoreOutfit(pieces, DESIGNER_MAP[designerId], rule, season);
+    setOutfit({ ...outfit, slots: nextSlots, score });
+    setJustSaved(false);
+  };
+
   const handleToggleLock = (
-    slot: keyof GeneratedOutfit["slots"],
+    slot: Exclude<keyof GeneratedOutfit["slots"], "accessories">,
     garment: Garment
   ) => {
     setLocked((prev) => {
@@ -154,34 +198,161 @@ export default function App() {
   };
 
   const handleSwapSlot = (
-    slot: keyof GeneratedOutfit["slots"],
+    slot: Exclude<keyof GeneratedOutfit["slots"], "accessories">,
     garment: Garment
   ) => {
     if (!outfit) return;
-    const nextSlots = { ...outfit.slots, [slot]: garment };
-    const pieces = [
-      nextSlots.outer,
-      nextSlots.top,
-      nextSlots.bottom,
-      nextSlots.dress,
-      nextSlots.shoes,
-      nextSlots.accessory,
-    ].filter((g): g is Garment => Boolean(g));
-    const score = scoreOutfit(pieces, DESIGNER_MAP[designerId], rule, season);
-    setOutfit({ ...outfit, slots: nextSlots, score });
-    setJustSaved(false);
+    if (slot === "outer" && !includeOuter) {
+      setIncludeOuter(true);
+    }
+    updateOutfitSlots({ ...outfit.slots, [slot]: garment });
+  };
+
+  const handleRemoveOuter = () => {
+    if (!outfit) return;
+    setLocked((prev) => {
+      if (!prev.outer) return prev;
+      const next = { ...prev };
+      delete next.outer;
+      return next;
+    });
+    const nextSlots = { ...outfit.slots };
+    delete nextSlots.outer;
+    updateOutfitSlots(nextSlots);
+  };
+
+  const handleToggleIncludeOuter = () => {
+    const nextVal = !includeOuter;
+    setIncludeOuter(nextVal);
+    if (!nextVal) {
+      handleRemoveOuter();
+      return;
+    }
+    if (outfit && !outfit.slots.outer) {
+      const outers = wardrobe.filter((g) => g.category === "abrigos" && !g.inLaundry);
+      if (outers.length > 0) {
+        const anchor = outfit.slots.top ?? outfit.slots.bottom ?? outfit.slots.dress;
+        const designer = DESIGNER_MAP[designerId];
+        const bestOuter = anchor
+          ? [...outers].sort(
+              (a, b) =>
+                evaluatePairCompatibility(anchor, b, designer).score -
+                evaluatePairCompatibility(anchor, a, designer).score
+            )[0]
+          : outers[0];
+        updateOutfitSlots({ ...outfit.slots, outer: bestOuter });
+      }
+    }
+  };
+
+  const handleToggleAccessoryKind = (kind: AccessoryKind) => {
+    const currentVal =
+      kind === "cap" ? includeCap : kind === "bag" ? includeBag : includeOtherAcc;
+    const nextVal = !currentVal;
+
+    if (kind === "cap") setIncludeCap(nextVal);
+    else if (kind === "bag") setIncludeBag(nextVal);
+    else setIncludeOtherAcc(nextVal);
+
+    if (!outfit) return;
+
+    if (!nextVal) {
+      setLocked((prev) => {
+        if (!prev.accessories?.some((a) => getAccessoryKind(a) === kind)) return prev;
+        const filtered = prev.accessories.filter((a) => getAccessoryKind(a) !== kind);
+        const next = { ...prev };
+        if (filtered.length > 0) next.accessories = filtered;
+        else delete next.accessories;
+        return next;
+      });
+      const current = outfit.slots.accessories ?? [];
+      const remaining = current.filter((a) => getAccessoryKind(a) !== kind);
+      updateOutfitSlots({ ...outfit.slots, accessories: remaining });
+      return;
+    }
+
+    const current = outfit.slots.accessories ?? [];
+    if (current.some((a) => getAccessoryKind(a) === kind)) return;
+
+    const candidates = wardrobe.filter(
+      (g) => g.category === "accesorios" && !g.inLaundry && getAccessoryKind(g) === kind
+    );
+    if (candidates.length === 0) return;
+
+    const anchor = outfit.slots.top ?? outfit.slots.bottom ?? outfit.slots.dress;
+    const designer = DESIGNER_MAP[designerId];
+    const best = anchor
+      ? [...candidates].sort(
+          (a, b) =>
+            evaluatePairCompatibility(anchor, b, designer).score -
+            evaluatePairCompatibility(anchor, a, designer).score
+        )[0]
+      : candidates[0];
+
+    updateOutfitSlots({ ...outfit.slots, accessories: [...current, best] });
+  };
+
+  const handleAddAccessory = (garment: Garment) => {
+    if (!outfit) return;
+    const current = outfit.slots.accessories ?? [];
+    if (current.some((a) => a.id === garment.id)) return;
+    updateOutfitSlots({ ...outfit.slots, accessories: [...current, garment] });
+  };
+
+  const handleRemoveAccessory = (garmentId: string) => {
+    if (!outfit) return;
+    setLocked((prev) => {
+      if (!prev.accessories?.some((a) => a.id === garmentId)) return prev;
+      const filtered = prev.accessories.filter((a) => a.id !== garmentId);
+      const next = { ...prev };
+      if (filtered.length > 0) {
+        next.accessories = filtered;
+      } else {
+        delete next.accessories;
+      }
+      return next;
+    });
+    const current = outfit.slots.accessories ?? [];
+    updateOutfitSlots({
+      ...outfit.slots,
+      accessories: current.filter((a) => a.id !== garmentId),
+    });
+  };
+
+  const handleSwapAccessory = (oldId: string, newGarment: Garment) => {
+    if (!outfit) return;
+    const current = outfit.slots.accessories ?? [];
+    const nextAccs = current.map((a) => (a.id === oldId ? newGarment : a));
+    setLocked((prev) => {
+      if (!prev.accessories?.some((a) => a.id === oldId)) return prev;
+      return {
+        ...prev,
+        accessories: prev.accessories.map((a) => (a.id === oldId ? newGarment : a)),
+      };
+    });
+    updateOutfitSlots({ ...outfit.slots, accessories: nextAccs });
+  };
+
+  const handleToggleLockAccessory = (garment: Garment) => {
+    setLocked((prev) => {
+      const current = prev.accessories ?? [];
+      const exists = current.some((a) => a.id === garment.id);
+      const nextList = exists
+        ? current.filter((a) => a.id !== garment.id)
+        : [...current, garment];
+      const next = { ...prev };
+      if (nextList.length > 0) {
+        next.accessories = nextList;
+      } else {
+        delete next.accessories;
+      }
+      return next;
+    });
   };
 
   const handleSaveOutfit = () => {
     if (!outfit) return;
-    const pieces = [
-      outfit.slots.outer,
-      outfit.slots.top,
-      outfit.slots.bottom,
-      outfit.slots.dress,
-      outfit.slots.shoes,
-      outfit.slots.accessory,
-    ].filter((g): g is Garment => Boolean(g));
+    const pieces = collectPieces(outfit.slots);
 
     const colors: SavedOutfit["colors"] = [
       {
@@ -235,11 +406,15 @@ export default function App() {
     const outer = items.find((g) => g.category === "abrigos");
     const top = items.find((g) => g.category === "tops");
     const bottom = items.find((g) => g.category === "inferiores");
+    const dress = items.find((g) => g.category === "vestidos");
+    const accessories = items.filter((g) => g.category === "accesorios");
 
     if (shoes) slots.shoes = shoes;
     if (outer) slots.outer = outer;
     if (top) slots.top = top;
     if (bottom) slots.bottom = bottom;
+    if (dress) slots.dress = dress;
+    if (accessories.length > 0) slots.accessories = accessories;
 
     const validDesigner = DESIGNER_MAP[saved.designerId] ? saved.designerId : "libre";
     const score = scoreOutfit(items, DESIGNER_MAP[validDesigner], rule, season);
@@ -269,9 +444,16 @@ export default function App() {
     setWardrobe((prev) => prev.filter((g) => g.id !== id));
     setLocked((prev) => {
       const next = { ...prev };
-      (Object.keys(next) as (keyof LockedSlots)[]).forEach((k) => {
-        if (next[k]?.id === id) delete next[k];
-      });
+      if (next.outer?.id === id) delete next.outer;
+      if (next.top?.id === id) delete next.top;
+      if (next.bottom?.id === id) delete next.bottom;
+      if (next.dress?.id === id) delete next.dress;
+      if (next.shoes?.id === id) delete next.shoes;
+      if (next.accessories) {
+        const filtered = next.accessories.filter((a) => a.id !== id);
+        if (filtered.length > 0) next.accessories = filtered;
+        else delete next.accessories;
+      }
       return next;
     });
   };
@@ -283,17 +465,19 @@ export default function App() {
   };
 
   const handleBuildOutfitWithPair = (anchor: Garment, companion: Garment) => {
-    const slotOf = (g: Garment): keyof LockedSlots => {
-      if (g.category === "abrigos") return "outer";
-      if (g.category === "tops") return "top";
-      if (g.category === "inferiores") return "bottom";
-      if (g.category === "calzado") return "shoes";
-      return "accessory";
+    const nextLocked: LockedSlots = {};
+    const addLocked = (g: Garment) => {
+      if (g.category === "abrigos") nextLocked.outer = g;
+      else if (g.category === "tops") nextLocked.top = g;
+      else if (g.category === "inferiores") nextLocked.bottom = g;
+      else if (g.category === "vestidos") nextLocked.dress = g;
+      else if (g.category === "calzado") nextLocked.shoes = g;
+      else if (g.category === "accesorios") {
+        nextLocked.accessories = [...(nextLocked.accessories ?? []), g];
+      }
     };
-    const nextLocked: LockedSlots = {
-      [slotOf(anchor)]: anchor,
-      [slotOf(companion)]: companion,
-    };
+    addLocked(anchor);
+    addLocked(companion);
     setLocked(nextLocked);
     regenerate({ locked: nextLocked });
     setActiveTab("daily");
@@ -440,6 +624,10 @@ export default function App() {
                 designerId={designerId}
                 rule={rule}
                 season={season}
+                includeOuter={includeOuter}
+                includeCap={includeCap}
+                includeBag={includeBag}
+                includeOtherAcc={includeOtherAcc}
                 locked={locked}
                 onDesignerChange={(id) => {
                   setDesignerId(id);
@@ -453,9 +641,16 @@ export default function App() {
                   setSeason(s);
                   regenerate({ season: s });
                 }}
+                onToggleIncludeOuter={handleToggleIncludeOuter}
+                onToggleAccessoryKind={handleToggleAccessoryKind}
                 onGenerate={() => regenerate()}
                 onToggleLock={handleToggleLock}
                 onSwapSlot={handleSwapSlot}
+                onRemoveOuter={handleRemoveOuter}
+                onAddAccessory={handleAddAccessory}
+                onRemoveAccessory={handleRemoveAccessory}
+                onSwapAccessory={handleSwapAccessory}
+                onToggleLockAccessory={handleToggleLockAccessory}
                 onSaveOutfit={handleSaveOutfit}
                 onInspectGarment={(g) => setLightboxGarment(g)}
                 onExpandLookbook={() => setLookbookOpen(true)}
