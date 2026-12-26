@@ -8,7 +8,9 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  ThumbsDown,
   Unlock,
+  UserCheck,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { GarmentVisual } from "@/components/garment-visual";
 import { OutfitBoard } from "@/components/outfit-lookbook-modal";
+import { StyleProfileDialog } from "@/components/style-profile-dialog";
 import { DESIGNER_HOUSES, DESIGNER_MAP } from "@/data/designers";
 import { evaluatePairCompatibility } from "@/lib/color-engine";
 import { AccessoryKind, getAccessoryKind, getClosetGroup } from "@/lib/closet-groups";
@@ -43,8 +46,15 @@ import {
   GeneratedOutfit,
   HARMONY_LABELS,
   HarmonyRule,
+  OCCASION_LABELS,
+  Occasion,
   SEASON_LABELS,
   Season,
+  STYLE_VIBE_LABELS,
+  StyleProfile,
+  StyleVibe,
+  WEATHER_LABELS,
+  WeatherCondition,
 } from "@/types/closet";
 
 type SlotKey = Exclude<keyof GeneratedOutfit["slots"], "accessories">;
@@ -74,6 +84,10 @@ interface DailyOutfitViewProps {
   designerId: DesignerHouseId;
   rule: HarmonyRule;
   season: Season;
+  weather: WeatherCondition;
+  styleVibe: StyleVibe;
+  occasion: Occasion;
+  styleProfile: StyleProfile;
   includeOuter: boolean;
   includeCap: boolean;
   includeBag: boolean;
@@ -82,9 +96,14 @@ interface DailyOutfitViewProps {
   onDesignerChange: (id: DesignerHouseId) => void;
   onRuleChange: (rule: HarmonyRule) => void;
   onSeasonChange: (season: Season) => void;
+  onWeatherChange: (weather: WeatherCondition) => void;
+  onStyleVibeChange: (vibe: StyleVibe) => void;
+  onOccasionChange: (occasion: Occasion) => void;
+  onStyleProfileChange: (profile: StyleProfile) => void;
   onToggleIncludeOuter: () => void;
   onToggleAccessoryKind: (kind: AccessoryKind) => void;
   onGenerate: () => void;
+  onDislikeOutfit: () => void;
   onToggleLock: (slot: SlotKey, garment: Garment) => void;
   onSwapSlot: (slot: SlotKey, garment: Garment) => void;
   onRemoveOuter: () => void;
@@ -105,6 +124,10 @@ export function DailyOutfitView({
   designerId,
   rule,
   season,
+  weather,
+  styleVibe,
+  occasion,
+  styleProfile,
   includeOuter,
   includeCap,
   includeBag,
@@ -113,9 +136,14 @@ export function DailyOutfitView({
   onDesignerChange,
   onRuleChange,
   onSeasonChange,
+  onWeatherChange,
+  onStyleVibeChange,
+  onOccasionChange,
+  onStyleProfileChange,
   onToggleIncludeOuter,
   onToggleAccessoryKind,
   onGenerate,
+  onDislikeOutfit,
   onToggleLock,
   onSwapSlot,
   onRemoveOuter,
@@ -141,6 +169,7 @@ export function DailyOutfitView({
     | null
   >(null);
   const [accFilter, setAccFilter] = useState<AccessoryFilter>("todos");
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
 
   const designer = DESIGNER_MAP[designerId];
 
@@ -232,6 +261,18 @@ export function DailyOutfitView({
           <Button
             variant="outline"
             size="sm"
+            onClick={onDislikeOutfit}
+            disabled={!outfit}
+            title="No me convence (evitar esta combinación)"
+            aria-label="No me convence"
+            className="h-9 px-2.5 text-muted-foreground hover:text-[#c82d26] hover:border-red-200"
+          >
+            <ThumbsDown className="h-4 w-4" />
+            <span className="hidden md:inline">No me convence</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={onSaveOutfit}
             disabled={!outfit || justSaved}
             aria-label="Guardar outfit"
@@ -258,7 +299,7 @@ export function DailyOutfitView({
 
       {/* Unified Compact Control Bar */}
       <div className="rounded-xl border border-border bg-white p-2.5 space-y-2.5">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <div className="col-span-2 sm:col-span-1">
             <Select
               value={designerId}
@@ -276,6 +317,54 @@ export function DailyOutfitView({
               </SelectContent>
             </Select>
           </div>
+
+          <Select
+            value={styleVibe}
+            onValueChange={(v) => onStyleVibeChange(v as StyleVibe)}
+          >
+            <SelectTrigger className="h-9 bg-[#f7f6f2] border-border/70 text-xs font-medium" aria-label="Tipo de outfit">
+              <SelectValue placeholder="Vibra" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(STYLE_VIBE_LABELS) as StyleVibe[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {STYLE_VIBE_LABELS[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={weather}
+            onValueChange={(v) => onWeatherChange(v as WeatherCondition)}
+          >
+            <SelectTrigger className="h-9 bg-[#f7f6f2] border-border/70 text-xs font-medium" aria-label="Clima">
+              <SelectValue placeholder="Clima" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(WEATHER_LABELS) as WeatherCondition[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {WEATHER_LABELS[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={occasion}
+            onValueChange={(v) => onOccasionChange(v as Occasion)}
+          >
+            <SelectTrigger className="h-9 bg-[#f7f6f2] border-border/70 text-xs font-medium" aria-label="Ocasión">
+              <SelectValue placeholder="Ocasión" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(OCCASION_LABELS) as Occasion[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {OCCASION_LABELS[key]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           <Select
             value={rule}
@@ -373,6 +462,17 @@ export function DailyOutfitView({
               Otros
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setProfileDialogOpen(true)}
+            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-[#f7f6f2] px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-white cursor-pointer"
+          >
+            <UserCheck className="h-3 w-3 text-[#204ce5]" />
+            <span>Mi perfil</span>
+            <span className="hidden sm:inline text-[11px] text-muted-foreground">
+              · {styleProfile.undertone}
+            </span>
+          </button>
           {lockedCount > 0 && (
             <button
               type="button"
@@ -418,6 +518,18 @@ export function DailyOutfitView({
                   <p className="mt-2 text-sm leading-relaxed text-foreground">
                     {outfit.score.stylistNote}
                   </p>
+                  {outfit.score.stylingTips && outfit.score.stylingTips.length > 0 && (
+                    <div className="mt-2.5 rounded-lg bg-[#f7f6f2] px-3 py-2 text-xs text-foreground/90 space-y-1">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#204ce5]">
+                        Cómo llevarlo
+                      </p>
+                      <ul className="space-y-0.5 list-disc list-inside text-muted-foreground">
+                        {outfit.score.stylingTips.map((tip) => (
+                          <li key={tip}>{tip}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="inline-flex h-14 w-14 flex-col items-center justify-center rounded-xl bg-[#204ce5] text-white shadow-sm">
@@ -929,6 +1041,13 @@ export function DailyOutfitView({
           </div>
         </DialogContent>
       </Dialog>
+
+      <StyleProfileDialog
+        open={profileDialogOpen}
+        onOpenChange={setProfileDialogOpen}
+        profile={styleProfile}
+        onSave={onStyleProfileChange}
+      />
     </div>
   );
 }

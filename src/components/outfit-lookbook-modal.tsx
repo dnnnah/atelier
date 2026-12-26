@@ -42,6 +42,11 @@ export function OutfitBoard({
 
   const renderPiece = (g: Garment, label: string, imgHeight: string, isHero = false) => {
     const src = compact ? getThumbUrl(g.photoUrl) : g.photoUrl;
+    const backSrc = g.backPhotoUrl
+      ? compact
+        ? getThumbUrl(g.backPhotoUrl)
+        : g.backPhotoUrl
+      : undefined;
     return (
       <button
         key={g.id}
@@ -51,14 +56,34 @@ export function OutfitBoard({
         title={`Ampliar ${g.name}`}
       >
         {src ? (
-          <img
-            src={src}
-            alt={g.name}
-            loading="eager"
-            fetchPriority={isHero ? "high" : undefined}
-            decoding="async"
-            className={`${imgHeight} w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]`}
-          />
+          backSrc ? (
+            <div className={`relative ${imgHeight} w-full overflow-hidden`}>
+              <img
+                src={src}
+                alt={g.name}
+                loading="eager"
+                fetchPriority={isHero ? "high" : undefined}
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-contain transition-all duration-350 ease-out group-hover:opacity-0 group-hover:scale-[0.97]"
+              />
+              <img
+                src={backSrc}
+                alt={`${g.name} (espalda)`}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-contain opacity-0 scale-[1.03] transition-all duration-350 ease-out group-hover:opacity-100 group-hover:scale-100"
+              />
+            </div>
+          ) : (
+            <img
+              src={src}
+              alt={g.name}
+              loading="eager"
+              fetchPriority={isHero ? "high" : undefined}
+              decoding="async"
+              className={`${imgHeight} w-full object-contain transition-transform duration-200 group-hover:scale-[1.03]`}
+            />
+          )
         ) : (
           <GarmentVisual
             silhouette={g.silhouette}
