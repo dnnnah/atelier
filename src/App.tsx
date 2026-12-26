@@ -39,13 +39,19 @@ import {
   generateDailyOutfit,
   LockedSlots,
 } from "@/lib/outfit-generator";
+import { extractMainOutfitPairs, getDefaultWeatherForSeason } from "@/lib/style-rules";
 import {
+  DEFAULT_STYLE_PROFILE,
   DesignerHouseId,
   Garment,
   GeneratedOutfit,
   HarmonyRule,
+  Occasion,
   SavedOutfit,
   Season,
+  StyleProfile,
+  StyleVibe,
+  WeatherCondition,
 } from "@/types/closet";
 
 type AppTab = "daily" | "wardrobe" | "color" | "designers";
@@ -131,6 +137,20 @@ export default function App() {
   const [designerId, setDesignerId] = useState<DesignerHouseId>("libre");
   const [rule, setRule] = useState<HarmonyRule>("auto");
   const [season, setSeason] = useState<Season>(() => getCurrentSeason());
+  const [weather, setWeather] = useState<WeatherCondition>(() =>
+    getDefaultWeatherForSeason(getCurrentSeason())
+  );
+  const [styleVibe, setStyleVibe] = useState<StyleVibe>("todos");
+  const [occasion, setOccasion] = useState<Occasion>("diario");
+  const [styleProfile, setStyleProfile] = useLocalStorage<StyleProfile>(
+    "atelier_style_profile_v1",
+    DEFAULT_STYLE_PROFILE
+  );
+  const [dislikedPairs, setDislikedPairs] = useLocalStorage<string[]>(
+    "atelier_disliked_pairs_v1",
+    []
+  );
+  const [recentGarmentIds, setRecentGarmentIds] = useState<string[]>([]);
   const [includeOuter, setIncludeOuter] = useState(true);
   const [includeCap, setIncludeCap] = useState(true);
   const [includeBag, setIncludeBag] = useState(true);
@@ -157,6 +177,11 @@ export default function App() {
       designerId?: DesignerHouseId;
       rule?: HarmonyRule;
       season?: Season;
+      weather?: WeatherCondition;
+      styleVibe?: StyleVibe;
+      occasion?: Occasion;
+      profile?: StyleProfile;
+      dislikedPairs?: string[];
       locked?: LockedSlots;
       includeOuter?: boolean;
       includeCap?: boolean;
@@ -168,14 +193,28 @@ export default function App() {
         designerId: overrides?.designerId ?? designerId,
         rule: overrides?.rule ?? rule,
         season: overrides?.season ?? season,
-        occasion: "diario",
+        weather: overrides?.weather ?? weather,
+        styleVibe: overrides?.styleVibe ?? styleVibe,
+        profile: overrides?.profile ?? styleProfile,
+        occasion: overrides?.occasion ?? occasion,
         locked: overrides?.locked ?? locked,
         includeOuter: overrides?.includeOuter ?? includeOuter,
         includeCap: overrides?.includeCap ?? includeCap,
         includeBag: overrides?.includeBag ?? includeBag,
         includeOtherAcc: overrides?.includeOtherAcc ?? includeOtherAcc,
         excludeSignature: outfit ? buildOutfitSignature(outfit.slots) : undefined,
+        avoidGarmentIds: recentGarmentIds,
+        dislikedPairs: overrides?.dislikedPairs ?? dislikedPairs,
+        savedOutfits,
       });
+      if (next) {
+        const nextRotation = [
+          next.slots.bottom?.id,
+          next.slots.shoes?.id,
+          next.slots.outer?.id,
+        ].filter((id): id is string => Boolean(id));
+        setRecentGarmentIds((prev) => [...nextRotation, ...prev].slice(0, 6));
+      }
       setOutfit(next);
       setJustSaved(false);
     },
@@ -184,6 +223,13 @@ export default function App() {
       designerId,
       rule,
       season,
+      weather,
+      styleVibe,
+      occasion,
+      styleProfile,
+      dislikedPairs,
+      recentGarmentIds,
+      savedOutfits,
       locked,
       includeOuter,
       includeCap,
@@ -200,7 +246,12 @@ export default function App() {
         designerId,
         rule,
         season,
-        occasion: "diario",
+        weather,
+        styleVibe,
+        profile: styleProfile,
+        occasion,
+        dislikedPairs,
+        savedOutfits,
       });
       setOutfit(initial);
     }
@@ -221,7 +272,13 @@ export default function App() {
     if (!outfit) return;
     const pieces = collectPieces(nextSlots);
     if (pieces.length === 0) return;
-    const score = scoreOutfit(pieces, DESIGNER_MAP[designerId], rule, season);
+    const score = scoreOutfit(pieces, DESIGNER_MAP[designerId], rule, season, {
+      slots: nextSlots,
+      weather,
+      styleVibe,
+      profile: styleProfile,
+      occasion,
+    });
     setOutfit({ ...outfit, slots: nextSlots, score });
     setJustSaved(false);
   };
@@ -461,7 +518,13 @@ export default function App() {
     if (accessories.length > 0) slots.accessories = accessories;
 
     const validDesigner = DESIGNER_MAP[saved.designerId] ? saved.designerId : "libre";
-    const score = scoreOutfit(items, DESIGNER_MAP[validDesigner], rule, season);
+    const score = scoreOutfit(items, DESIGNER_MAP[validDesigner], rule, season, {
+      slots,
+      weather,
+      styleVibe,
+      profile: styleProfile,
+      occasion,
+    });
     setDesignerId(validDesigner);
     setOutfit({
       id: saved.id,
@@ -469,7 +532,9 @@ export default function App() {
       designerId: validDesigner,
       ruleRequested: rule,
       season,
-      occasion: "diario",
+      weather,
+      styleVibe,
+      occasion,
       slots,
       score,
     });
@@ -527,6 +592,32 @@ export default function App() {
     regenerate({ locked: nextLocked });
     setActiveTab("daily");
     setSavedSheetOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleBuildOutfitWithGarment = (garment: Garment) => {
+    const nextLocked: LockedSlots = {};
+    if (garment.category === "abrigos") nextLocked.outer = garment;
+    else if (garment.category === "tops") nextLocked.top = garment;
+    else if (garment.category === "inferiores") nextLocked.bottom = garment;
+    else if (garment.category === "vestidos") nextLocked.dress = garment;
+    else if (garment.category === "calzado") nextLocked.shoes = garment;
+    else if (garment.category === "accesorios") {
+      nextLocked.accessories = [garment];
+    }
+    setLocked(nextLocked);
+    regenerate({ locked: nextLocked });
+    setActiveTab("daily");
+    setSavedSheetOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleDislikeOutfit = () => {
+    if (!outfit) return;
+    const newPairs = extractMainOutfitPairs(outfit.slots);
+    const merged = Array.from(new Set([...dislikedPairs, ...newPairs])).slice(-120);
+    setDislikedPairs(merged);
+    regenerate({ dislikedPairs: merged });
   };
 
   const handleApplyDesigner = (id: DesignerHouseId) => {
@@ -712,6 +803,10 @@ export default function App() {
                 designerId={designerId}
                 rule={rule}
                 season={season}
+                weather={weather}
+                styleVibe={styleVibe}
+                occasion={occasion}
+                styleProfile={styleProfile}
                 includeOuter={includeOuter}
                 includeCap={includeCap}
                 includeBag={includeBag}
@@ -727,11 +822,30 @@ export default function App() {
                 }}
                 onSeasonChange={(s) => {
                   setSeason(s);
-                  regenerate({ season: s });
+                  const nextWeather = getDefaultWeatherForSeason(s);
+                  setWeather(nextWeather);
+                  regenerate({ season: s, weather: nextWeather });
+                }}
+                onWeatherChange={(w) => {
+                  setWeather(w);
+                  regenerate({ weather: w });
+                }}
+                onStyleVibeChange={(v) => {
+                  setStyleVibe(v);
+                  regenerate({ styleVibe: v });
+                }}
+                onOccasionChange={(o) => {
+                  setOccasion(o);
+                  regenerate({ occasion: o });
+                }}
+                onStyleProfileChange={(p) => {
+                  setStyleProfile(p);
+                  regenerate({ profile: p });
                 }}
                 onToggleIncludeOuter={handleToggleIncludeOuter}
                 onToggleAccessoryKind={handleToggleAccessoryKind}
                 onGenerate={() => regenerate()}
+                onDislikeOutfit={handleDislikeOutfit}
                 onToggleLock={handleToggleLock}
                 onSwapSlot={handleSwapSlot}
                 onRemoveOuter={handleRemoveOuter}
@@ -761,10 +875,7 @@ export default function App() {
                   }}
                   onDelete={handleDeleteGarment}
                   onToggleLaundry={handleToggleLaundry}
-                  onCombineFrom={(id) => {
-                    setStudioAnchorId(id);
-                    setActiveTab("color");
-                  }}
+                  onBuildOutfitWithGarment={handleBuildOutfitWithGarment}
                   onInspectGarment={(g) => setLightboxGarment(g)}
                 />
               </Suspense>

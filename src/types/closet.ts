@@ -49,6 +49,62 @@ export const CLOSET_GROUP_ORDER: ClosetGroup[] = [
 
 export type Season = "primavera" | "verano" | "otono" | "invierno" | "todo";
 
+export type WeatherCondition = "frio" | "fresco" | "templado" | "calor";
+
+export type GarmentStyleVibe = "casual" | "informal" | "deportivo" | "arreglado";
+
+export type StyleVibe = "todos" | GarmentStyleVibe;
+
+export type GarmentPattern = "liso" | "estampado" | "cuadros" | "rayas";
+
+export type SkinUndertone = "calido" | "frio" | "neutro";
+
+export type ContrastLevel = "bajo" | "medio" | "alto";
+
+export type HeightProfile = "bajo" | "medio" | "alto";
+
+export type VisualGoal = "equilibrar" | "alargar" | "hombros";
+
+export interface StyleProfile {
+  enabled: boolean;
+  undertone: SkinUndertone;
+  contrast: ContrastLevel;
+  height: HeightProfile;
+  goal: VisualGoal;
+}
+
+export const DEFAULT_STYLE_PROFILE: StyleProfile = {
+  enabled: true,
+  undertone: "neutro",
+  contrast: "medio",
+  height: "medio",
+  goal: "equilibrar",
+};
+
+export const SKIN_UNDERTONE_LABELS: Record<SkinUndertone, string> = {
+  calido: "Cálido (dorado / tierra)",
+  frio: "Frío (rosado / azulado)",
+  neutro: "Neutro / Oliva",
+};
+
+export const CONTRAST_LEVEL_LABELS: Record<ContrastLevel, string> = {
+  bajo: "Bajo (tonos suaves)",
+  medio: "Medio (equilibrado)",
+  alto: "Alto (blanco y negro / marcados)",
+};
+
+export const HEIGHT_PROFILE_LABELS: Record<HeightProfile, string> = {
+  bajo: "Baja (<1.70 m)",
+  medio: "Media (1.70–1.80 m)",
+  alto: "Alta (>1.80 m)",
+};
+
+export const VISUAL_GOAL_LABELS: Record<VisualGoal, string> = {
+  equilibrar: "Equilibrar silueta",
+  alargar: "Alargar piernas / estatura",
+  hombros: "Dar estructura arriba",
+};
+
 export type Occasion = "diario" | "oficina" | "noche" | "casual";
 
 export type Temperature = "calido" | "frio" | "neutro";
@@ -141,6 +197,8 @@ export interface Garment {
   temperature: Temperature;
   seasons: Season[];
   occasions: Occasion[];
+  styleVibes?: GarmentStyleVibe[];
+  pattern?: GarmentPattern;
   brand?: string;
   fit?: string;
   size?: string;
@@ -165,6 +223,7 @@ export interface OutfitScoreBreakdown {
   textureCount: number;
   designerMatch: number;
   stylistNote: string;
+  stylingTips?: string[];
 }
 
 export interface GeneratedOutfit {
@@ -173,6 +232,8 @@ export interface GeneratedOutfit {
   designerId: DesignerHouseId;
   ruleRequested: HarmonyRule;
   season: Season;
+  weather?: WeatherCondition;
+  styleVibe?: StyleVibe;
   occasion: Occasion;
   slots: {
     outer?: Garment;
@@ -243,6 +304,21 @@ export const SEASON_LABELS: Record<Season, string> = {
   otono: "Otoño",
   invierno: "Invierno",
   todo: "Todo el año",
+};
+
+export const WEATHER_LABELS: Record<WeatherCondition, string> = {
+  frio: "Frío (<15°C)",
+  fresco: "Fresco (15-21°C)",
+  templado: "Templado (21-26°C)",
+  calor: "Calor (>26°C)",
+};
+
+export const STYLE_VIBE_LABELS: Record<StyleVibe, string> = {
+  todos: "Cualquier vibra",
+  casual: "Casual",
+  informal: "Informal / Urbano",
+  deportivo: "Deportivo",
+  arreglado: "Arreglado / Smart",
 };
 
 export const OCCASION_LABELS: Record<Occasion, string> = {

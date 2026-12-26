@@ -2,11 +2,17 @@ import {
   ColorFamily,
   DesignerHouse,
   Garment,
+  GeneratedOutfit,
   HarmonyRule,
+  Occasion,
   OutfitScoreBreakdown,
   Season,
+  StyleProfile,
+  StyleVibe,
   Temperature,
+  WeatherCondition,
 } from "@/types/closet";
+import { evaluateOutfitStyling, getDefaultWeatherForSeason } from "@/lib/style-rules";
 
 export interface HSL {
   h: number; // 0-360
@@ -266,11 +272,20 @@ export function evaluatePairCompatibility(
   };
 }
 
+export interface ScoreOutfitContext {
+  slots?: GeneratedOutfit["slots"];
+  weather?: WeatherCondition;
+  styleVibe?: StyleVibe;
+  profile?: StyleProfile;
+  occasion?: Occasion;
+}
+
 export function scoreOutfit(
   garments: Garment[],
   designer: DesignerHouse,
   ruleRequested: HarmonyRule,
-  season: Season
+  season: Season,
+  context?: ScoreOutfitContext
 ): OutfitScoreBreakdown {
   // Rank garments by visual footprint for 60 / 30 / 10 assignment
   const weightRank = (g: Garment): number => {
@@ -359,14 +374,14 @@ export function scoreOutfit(
       : "mixto-equilibrado";
   }
 
-  // Rule alignment bonus
+  // Rule alignment bonus / penalty
   let total = avgPair * 0.65 + designerMatch * 0.25 + Math.min(10, uniqueMaterials.size * 2.5);
-  if (
-    ruleRequested !== "auto" &&
-    ruleRequested !== "60-30-10" &&
-    harmonyType === ruleRequested
-  ) {
-    total += 6;
+  if (ruleRequested !== "auto" && ruleRequested !== "60-30-10") {
+    if (harmonyType === ruleRequested) {
+      total += 8;
+    } else {
+      total -= 10;
+    }
   }
   if (uniqueFamilies.size <= 3) total += 4;
   if (uniqueFamilies.size >= 5) total -= 8;
@@ -374,7 +389,28 @@ export function scoreOutfit(
   const seasonMatches = garments.filter((g) => matchesSeason(g, season)).length;
   if (season !== "todo" && seasonMatches === garments.length) total += 3;
 
-  const finalScore = Math.max(50, Math.min(99, Math.round(total)));
+  // Styling, proportion, layering, climate & vibe evaluation
+  const weather = context?.weather ?? getDefaultWeatherForSeason(season);
+  const styleVibe = context?.styleVibe ?? "todos";
+  const inferredSlots: GeneratedOutfit["slots"] = context?.slots ?? {
+    outer: garments.find((g) => g.category === "abrigos"),
+    top: garments.find((g) => g.category === "tops"),
+    bottom: garments.find((g) => g.category === "inferiores"),
+    dress: garments.find((g) => g.category === "vestidos"),
+    shoes: garments.find((g) => g.category === "calzado"),
+    accessories: garments.filter((g) => g.category === "accesorios"),
+  };
+  const styling = evaluateOutfitStyling(
+    garments,
+    inferredSlots,
+    weather,
+    styleVibe,
+    context?.profile,
+    context?.occasion
+  );
+  total += styling.adjustment;
+
+  const finalScore = Math.max(40, Math.min(99, Math.round(total)));
 
   // Compose natural stylist note
   const harmonyDesc: Record<HarmonyKey, string> = {
@@ -400,6 +436,11 @@ export function scoreOutfit(
       : undertoneStatus === "coherente"
         ? " Subtonos coherentes en todo el conjunto."
         : "";
+
+  const stylingNote =
+    styling.reasons.length > 0
+      ? ` ${styling.reasons.slice(0, 2).join(" · ")}.`
+      : "";
 
   return {
     total: finalScore,
@@ -431,6 +472,7 @@ export function scoreOutfit(
     undertoneStatus,
     textureCount: uniqueMaterials.size,
     designerMatch,
-    stylistNote: `${harmonyDesc[harmonyType]}${textureDesc}${undertoneDesc}${houseDesc}`,
+    stylistNote: `${harmonyDesc[harmonyType]}${textureDesc}${undertoneDesc}${houseDesc}${stylingNote}`,
+    stylingTips: styling.tips,
   };
 }

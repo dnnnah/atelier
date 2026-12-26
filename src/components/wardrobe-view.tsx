@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Droplets, Pencil, Plus, Search, SlidersHorizontal, Trash2, Wand2, X } from "lucide-react";
+import { Droplets, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,6 +18,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { GarmentVisual } from "@/components/garment-visual";
 import { getClosetGroup } from "@/lib/closet-groups";
 import { cn } from "@/lib/utils";
@@ -39,7 +44,7 @@ interface WardrobeViewProps {
   onEdit: (garment: Garment) => void;
   onDelete: (id: string) => void;
   onToggleLaundry: (id: string) => void;
-  onCombineFrom: (garmentId: string) => void;
+  onBuildOutfitWithGarment?: (garment: Garment) => void;
   onInspectGarment: (garment: Garment) => void;
 }
 
@@ -49,7 +54,7 @@ export function WardrobeView({
   onEdit,
   onDelete,
   onToggleLaundry,
-  onCombineFrom,
+  onBuildOutfitWithGarment,
   onInspectGarment,
 }: WardrobeViewProps) {
   const [query, setQuery] = useState("");
@@ -408,14 +413,19 @@ export function WardrobeView({
                 </p>
 
                 <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-border/70 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => onCombineFrom(g.id)}
-                    className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-[#204ce5] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
-                  >
-                    <Wand2 className="h-3 w-3" />
-                    Combinar
-                  </button>
+                  {onBuildOutfitWithGarment && !g.inLaundry ? (
+                    <button
+                      type="button"
+                      onClick={() => onBuildOutfitWithGarment(g)}
+                      title="Armar outfit con esta prenda"
+                      className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium text-[#204ce5] transition-colors hover:bg-[#204ce5] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      Armar look
+                    </button>
+                  ) : (
+                    <span />
+                  )}
 
                   <div className="flex items-center gap-0.5">
                     {g.backPhotoUrl && (
@@ -423,43 +433,57 @@ export function WardrobeView({
                         2V
                       </Badge>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => onToggleLaundry(g.id)}
-                      aria-label={
-                        g.inLaundry
-                          ? `Sacar ${g.name} de lavandería`
-                          : `Enviar ${g.name} a lavandería`
-                      }
-                      aria-pressed={Boolean(g.inLaundry)}
-                      title={g.inLaundry ? "Marcar disponible" : "Enviar a lavandería"}
-                      className={cn(
-                        "inline-flex h-7 w-7 items-center justify-center rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]",
-                        g.inLaundry
-                          ? "bg-[#204ce5]/10 text-[#204ce5]"
-                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      )}
-                    >
-                      <Droplets className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(g)}
-                      aria-label={`Editar ${g.name}`}
-                      title="Editar"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(g)}
-                      aria-label={`Eliminar ${g.name}`}
-                      title="Eliminar"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-red-50 hover:text-[#c82d26] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <Tooltip delayDuration={150}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => onToggleLaundry(g.id)}
+                          aria-label={
+                            g.inLaundry
+                              ? `Sacar ${g.name} de lavandería`
+                              : `Enviar ${g.name} a lavandería`
+                          }
+                          aria-pressed={Boolean(g.inLaundry)}
+                          className={cn(
+                            "inline-flex h-7 w-7 items-center justify-center rounded transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]",
+                            g.inLaundry
+                              ? "bg-[#204ce5]/10 text-[#204ce5]"
+                              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                          )}
+                        >
+                          <Droplets className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">
+                        {g.inLaundry ? "Sacar de lavandería" : "Enviar a lavandería"}
+                      </TooltipContent>
+                    </Tooltip>
+                    <Tooltip delayDuration={150}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => onEdit(g)}
+                          aria-label={`Editar ${g.name}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">Editar prenda</TooltipContent>
+                    </Tooltip>
+                    <Tooltip delayDuration={150}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(g)}
+                          aria-label={`Eliminar ${g.name}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-red-50 hover:text-[#c82d26] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#204ce5]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">Eliminar prenda</TooltipContent>
+                    </Tooltip>
                   </div>
                 </div>
               </CardContent>

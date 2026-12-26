@@ -472,11 +472,15 @@ export function GarmentVisual({
   priority = "lazy",
   onZoom,
 }: GarmentVisualProps) {
-  const [showBack, setShowBack] = useState(false);
+  const [pinnedBack, setPinnedBack] = useState(false);
+  const [hoverFlip, setHoverFlip] = useState(false);
 
   useEffect(() => {
-    setShowBack(false);
+    setPinnedBack(false);
+    setHoverFlip(false);
   }, [photoUrl, backPhotoUrl]);
+
+  const showBack = backPhotoUrl ? (pinnedBack ? !hoverFlip : hoverFlip) : false;
 
   const preloadBack = () => {
     const thumbBack = getThumbUrl(backPhotoUrl);
@@ -494,25 +498,54 @@ export function GarmentVisual({
         ? "h-44 w-full"
         : "h-28 w-full";
 
-  const activePhoto = showBack && backPhotoUrl ? backPhotoUrl : photoUrl;
-  const displayPhoto = getThumbUrl(activePhoto);
+  const frontPhoto = getThumbUrl(photoUrl);
+  const backThumb = backPhotoUrl ? getThumbUrl(backPhotoUrl) : undefined;
 
-  if (displayPhoto) {
-    const imgElement = (
+  if (frontPhoto) {
+    const renderImg = (src: string, isBack: boolean) => (
       <img
-        key={displayPhoto}
-        src={displayPhoto}
-        alt={showBack && backPhotoUrl ? `${alt} (espalda)` : alt}
+        src={src}
+        alt={isBack ? `${alt} (espalda)` : alt}
         loading={priority === "lazy" ? "lazy" : "eager"}
-        fetchPriority={priority === "high" ? "high" : undefined}
+        fetchPriority={priority === "high" && !isBack ? "high" : undefined}
         decoding="async"
         className="h-full w-full object-contain object-center p-1.5 transition-transform duration-300 group-hover/visual:scale-[1.03]"
       />
     );
 
+    const visualContent =
+      backThumb && size !== "sm" ? (
+        <div className="relative h-full w-full">
+          <div
+            className={cn(
+              "absolute inset-0 transition-all duration-350 ease-out",
+              showBack ? "opacity-0 scale-[0.97]" : "opacity-100 scale-100"
+            )}
+          >
+            {renderImg(frontPhoto, false)}
+          </div>
+          <div
+            className={cn(
+              "absolute inset-0 transition-all duration-350 ease-out",
+              showBack ? "opacity-100 scale-100" : "opacity-0 scale-[1.03]"
+            )}
+          >
+            {renderImg(backThumb, true)}
+          </div>
+        </div>
+      ) : (
+        renderImg(frontPhoto, false)
+      );
+
     return (
       <div
-        onPointerEnter={preloadBack}
+        onPointerEnter={() => {
+          preloadBack();
+          if (backThumb && size !== "sm") setHoverFlip(true);
+        }}
+        onPointerLeave={() => {
+          if (backThumb && size !== "sm") setHoverFlip(false);
+        }}
         className={cn(
           "group/visual relative overflow-hidden rounded-lg bg-white border border-border/70",
           onZoom && "transition-colors hover:border-foreground/40",
@@ -527,7 +560,7 @@ export function GarmentVisual({
             aria-label={`Ampliar ${alt}`}
             className="block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {imgElement}
+            {visualContent}
             {size !== "sm" && (
               <span
                 aria-hidden="true"
@@ -538,17 +571,17 @@ export function GarmentVisual({
             )}
           </button>
         ) : (
-          imgElement
+          visualContent
         )}
         {backPhotoUrl && size !== "sm" && (
           <button
             type="button"
             onTouchStart={preloadBack}
-            onClick={() => setShowBack((prev) => !prev)}
+            onClick={() => setPinnedBack((prev) => !prev)}
             title={showBack ? "Ver frente" : "Ver espalda"}
             className="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1 rounded-full border border-border/80 bg-white/95 px-2.5 py-1 text-[10px] font-medium text-foreground shadow-xs transition-colors hover:bg-primary hover:text-primary-foreground active:scale-95 cursor-pointer"
           >
-            <RotateCw className="h-2.5 w-2.5" />
+            <RotateCw className={cn("h-2.5 w-2.5 transition-transform duration-300", showBack && "rotate-180")} />
             {showBack ? "Espalda" : "Frente"}
           </button>
         )}
