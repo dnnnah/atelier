@@ -359,6 +359,28 @@ function SilhouetteSVG({
         </svg>
       );
 
+    case "cap":
+      return (
+        <svg viewBox="0 0 120 120" className="h-full w-full">
+          <path
+            d="M28 66 C28 38 45 28 60 28 C78 28 92 42 92 66 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+          <path
+            d="M26 66 Q60 60 96 66 Q106 72 96 77 Q66 72 26 70 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+          <path d="M58 28 L58 62" stroke={detail} strokeWidth={1.1} />
+          <circle cx="58" cy="27" r="2.2" fill={stroke} />
+        </svg>
+      );
+
     case "bag":
       return (
         <svg viewBox="0 0 120 120" className="h-full w-full">

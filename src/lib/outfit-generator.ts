@@ -1,4 +1,5 @@
 import { DESIGNER_MAP } from "@/data/designers";
+import { getAccessoryKind } from "@/lib/closet-groups";
 import { matchesSeason, scoreOutfit } from "@/lib/color-engine";
 import {
   DesignerHouseId,
@@ -15,7 +16,7 @@ export type LockedSlots = {
   bottom?: Garment;
   dress?: Garment;
   shoes?: Garment;
-  accessory?: Garment;
+  accessories?: Garment[];
 };
 
 interface GenerateOptions {
@@ -25,6 +26,10 @@ interface GenerateOptions {
   season: Season;
   occasion: Occasion;
   locked?: LockedSlots;
+  includeOuter?: boolean;
+  includeCap?: boolean;
+  includeBag?: boolean;
+  includeOtherAcc?: boolean;
   excludeSignature?: string;
 }
 
@@ -39,18 +44,37 @@ function pickRandomWeighted<T>(items: T[], count: number): T[] {
 }
 
 export function buildOutfitSignature(slots: GeneratedOutfit["slots"]): string {
+  const accSig =
+    slots.accessories && slots.accessories.length > 0
+      ? slots.accessories
+          .map((a) => a.id)
+          .sort()
+          .join(",")
+      : "-";
   return [
     slots.outer?.id ?? "-",
     slots.top?.id ?? "-",
     slots.bottom?.id ?? "-",
     slots.dress?.id ?? "-",
     slots.shoes?.id ?? "-",
-    slots.accessory?.id ?? "-",
+    accSig,
   ].join("|");
 }
 
 export function generateDailyOutfit(options: GenerateOptions): GeneratedOutfit | null {
-  const { wardrobe, designerId, rule, season, occasion, locked = {}, excludeSignature } = options;
+  const {
+    wardrobe,
+    designerId,
+    rule,
+    season,
+    occasion,
+    locked = {},
+    includeOuter: allowOuter = true,
+    includeCap = true,
+    includeBag = true,
+    includeOtherAcc = true,
+    excludeSignature,
+  } = options;
   const designer = DESIGNER_MAP[designerId];
 
   const available = wardrobe.filter((g) => !g.inLaundry);
@@ -71,6 +95,9 @@ export function generateDailyOutfit(options: GenerateOptions): GeneratedOutfit |
   const dresses = filterPool("vestidos");
   const shoesPool = filterPool("calzado");
   const accessories = filterPool("accesorios");
+  const capPool = accessories.filter((g) => getAccessoryKind(g) === "cap");
+  const bagPool = accessories.filter((g) => getAccessoryKind(g) === "bag");
+  const otherAccPool = accessories.filter((g) => getAccessoryKind(g) === "other");
 
   const canUseDress =
     locked.dress != null ||
@@ -110,17 +137,30 @@ export function generateDailyOutfit(options: GenerateOptions): GeneratedOutfit |
       }
     }
 
-    const includeOuter =
+    const shouldIncludeOuter =
       locked.outer != null ||
-      (outers.length > 0 && (season === "otono" || season === "invierno" || Math.random() < 0.72));
-    if (includeOuter && outers.length > 0) {
+      (allowOuter &&
+        outers.length > 0 &&
+        (season === "otono" || season === "invierno" || Math.random() < 0.72));
+    if (shouldIncludeOuter && outers.length > 0) {
       slots.outer = locked.outer ?? pickRandomWeighted(outers, 1)[0];
     }
 
-    const includeAccessory =
-      locked.accessory != null || (accessories.length > 0 && Math.random() < 0.85);
-    if (includeAccessory && accessories.length > 0) {
-      slots.accessory = locked.accessory ?? pickRandomWeighted(accessories, 1)[0];
+    const chosenAccessories: Garment[] = [...(locked.accessories ?? [])];
+    const hasLockedKind = (kind: "cap" | "bag" | "other") =>
+      chosenAccessories.some((a) => getAccessoryKind(a) === kind);
+
+    if (includeCap && !hasLockedKind("cap") && capPool.length > 0) {
+      chosenAccessories.push(pickRandomWeighted(capPool, 1)[0]);
+    }
+    if (includeBag && !hasLockedKind("bag") && bagPool.length > 0) {
+      chosenAccessories.push(pickRandomWeighted(bagPool, 1)[0]);
+    }
+    if (includeOtherAcc && !hasLockedKind("other") && otherAccPool.length > 0) {
+      chosenAccessories.push(pickRandomWeighted(otherAccPool, 1)[0]);
+    }
+    if (chosenAccessories.length > 0) {
+      slots.accessories = chosenAccessories;
     }
 
     const sig = buildOutfitSignature(slots);
@@ -134,7 +174,7 @@ export function generateDailyOutfit(options: GenerateOptions): GeneratedOutfit |
       slots.bottom,
       slots.dress,
       slots.shoes,
-      slots.accessory,
+      ...(slots.accessories ?? []),
     ].filter((g): g is Garment => Boolean(g));
 
     if (pieces.length === 0) continue;
