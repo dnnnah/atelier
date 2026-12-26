@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Maximize2, RotateCw } from "lucide-react";
 import { isLightColor } from "@/lib/color-engine";
-import { cn } from "@/lib/utils";
+import { cn, getThumbUrl } from "@/lib/utils";
 import { Material, SilhouetteKey } from "@/types/closet";
+
+const preloadedUrls = new Set<string>();
 
 interface GarmentVisualProps {
   silhouette: SilhouetteKey;
@@ -13,6 +15,7 @@ interface GarmentVisualProps {
   alt: string;
   className?: string;
   size?: "sm" | "md" | "lg";
+  priority?: "high" | "eager" | "lazy";
   onZoom?: () => void;
 }
 
@@ -466,6 +469,7 @@ export function GarmentVisual({
   alt,
   className,
   size = "md",
+  priority = "lazy",
   onZoom,
 }: GarmentVisualProps) {
   const [showBack, setShowBack] = useState(false);
@@ -475,9 +479,11 @@ export function GarmentVisual({
   }, [photoUrl, backPhotoUrl]);
 
   const preloadBack = () => {
-    if (backPhotoUrl) {
+    const thumbBack = getThumbUrl(backPhotoUrl);
+    if (thumbBack && !preloadedUrls.has(thumbBack)) {
+      preloadedUrls.add(thumbBack);
       const img = new Image();
-      img.src = backPhotoUrl;
+      img.src = thumbBack;
     }
   };
 
@@ -489,14 +495,16 @@ export function GarmentVisual({
         : "h-28 w-full";
 
   const activePhoto = showBack && backPhotoUrl ? backPhotoUrl : photoUrl;
+  const displayPhoto = getThumbUrl(activePhoto);
 
-  if (activePhoto) {
+  if (displayPhoto) {
     const imgElement = (
       <img
-        key={activePhoto}
-        src={activePhoto}
+        key={displayPhoto}
+        src={displayPhoto}
         alt={showBack && backPhotoUrl ? `${alt} (espalda)` : alt}
-        loading="lazy"
+        loading={priority === "lazy" ? "lazy" : "eager"}
+        fetchPriority={priority === "high" ? "high" : undefined}
         decoding="async"
         className="h-full w-full object-contain object-center p-1.5 transition-transform duration-300 group-hover/visual:scale-[1.03]"
       />

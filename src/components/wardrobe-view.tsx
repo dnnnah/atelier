@@ -305,10 +305,10 @@ export function WardrobeView({
         </Card>
       ) : (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filtered.map((g) => (
+          {filtered.map((g, idx) => (
             <Card
               key={g.id}
-              className="group flex flex-col overflow-hidden transition-all hover:border-foreground/35"
+              className="group flex flex-col overflow-hidden transition-all hover:border-foreground/35 [content-visibility:auto] [contain-intrinsic-size:auto_290px]"
             >
               <div className="p-2.5 pb-0">
                 <GarmentVisual
@@ -319,6 +319,7 @@ export function WardrobeView({
                   backPhotoUrl={g.backPhotoUrl}
                   alt={g.name}
                   size="md"
+                  priority={idx < 8 ? "eager" : "lazy"}
                   className="h-44 sm:h-48"
                   onZoom={() => onInspectGarment(g)}
                 />
