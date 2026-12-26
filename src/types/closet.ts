@@ -6,6 +6,35 @@ export type Category =
   | "calzado"
   | "accesorios";
 
+export type ClosetGroup =
+  | "playeras"
+  | "sueteres"
+  | "sobrecamisas"
+  | "pantalones"
+  | "pants"
+  | "shorts"
+  | "calzado";
+
+export const CLOSET_GROUP_LABELS: Record<ClosetGroup, string> = {
+  playeras: "Playeras",
+  sueteres: "Suéteres y Sudaderas",
+  sobrecamisas: "Sobrecamisas",
+  pantalones: "Pantalones",
+  pants: "Pants",
+  shorts: "Shorts y Jorts",
+  calzado: "Calzado",
+};
+
+export const CLOSET_GROUP_ORDER: ClosetGroup[] = [
+  "playeras",
+  "sueteres",
+  "sobrecamisas",
+  "pantalones",
+  "pants",
+  "shorts",
+  "calzado",
+];
+
 export type Season = "primavera" | "verano" | "otono" | "invierno" | "todo";
 
 export type Occasion = "diario" | "oficina" | "noche" | "casual";
@@ -78,18 +107,18 @@ export type HarmonyRule =
 
 export type DesignerHouseId =
   | "libre"
-  | "the-row"
-  | "lemaire"
-  | "toteme"
-  | "bottega"
-  | "loewe"
-  | "saint-laurent"
-  | "prada-miumiu";
+  | "stussy-carhartt"
+  | "aime-leon-dore"
+  | "essentials-kith"
+  | "supreme-palace"
+  | "dark-street"
+  | "jjjjound";
 
 export interface Garment {
   id: string;
   name: string;
   category: Category;
+  closetGroup?: ClosetGroup;
   type: string;
   silhouette: SilhouetteKey;
   material: Material;
