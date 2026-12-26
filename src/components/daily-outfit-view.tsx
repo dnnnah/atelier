@@ -18,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -27,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GarmentVisual } from "@/components/garment-visual";
+import { OutfitBoard } from "@/components/outfit-lookbook-modal";
 import { DESIGNER_HOUSES, DESIGNER_MAP } from "@/data/designers";
 import { evaluatePairCompatibility } from "@/lib/color-engine";
 import { LockedSlots } from "@/lib/outfit-generator";
@@ -39,22 +39,17 @@ import {
   GeneratedOutfit,
   HARMONY_LABELS,
   HarmonyRule,
-  OCCASION_LABELS,
-  Occasion,
   SEASON_LABELS,
   Season,
-  TEMPERATURE_LABELS,
 } from "@/types/closet";
 
 type SlotKey = keyof GeneratedOutfit["slots"];
 
-const SLOT_ORDER: { key: SlotKey; label: string; category: Category; role: string }[] = [
-  { key: "outer", label: "Capa exterior", category: "abrigos", role: "60% / 30%" },
-  { key: "dress", label: "Vestido / Mono", category: "vestidos", role: "60% base" },
-  { key: "top", label: "Prenda superior", category: "tops", role: "30% medio" },
-  { key: "bottom", label: "Prenda inferior", category: "inferiores", role: "60% base" },
-  { key: "shoes", label: "Calzado", category: "calzado", role: "10% acento" },
-  { key: "accessory", label: "Bolso / Accesorio", category: "accesorios", role: "10% acento" },
+const SLOT_ORDER: { key: SlotKey; label: string; category: Category }[] = [
+  { key: "outer", label: "Sobrecamisa / Capa", category: "abrigos" },
+  { key: "top", label: "Playera / Suéter", category: "tops" },
+  { key: "bottom", label: "Inferior", category: "inferiores" },
+  { key: "shoes", label: "Calzado", category: "calzado" },
 ];
 
 interface DailyOutfitViewProps {
@@ -63,16 +58,16 @@ interface DailyOutfitViewProps {
   designerId: DesignerHouseId;
   rule: HarmonyRule;
   season: Season;
-  occasion: Occasion;
   locked: LockedSlots;
   onDesignerChange: (id: DesignerHouseId) => void;
   onRuleChange: (rule: HarmonyRule) => void;
   onSeasonChange: (season: Season) => void;
-  onOccasionChange: (occasion: Occasion) => void;
   onGenerate: () => void;
   onToggleLock: (slot: SlotKey, garment: Garment) => void;
   onSwapSlot: (slot: SlotKey, garment: Garment) => void;
   onSaveOutfit: () => void;
+  onInspectGarment: (g: Garment) => void;
+  onExpandLookbook: () => void;
   justSaved: boolean;
 }
 
@@ -82,16 +77,16 @@ export function DailyOutfitView({
   designerId,
   rule,
   season,
-  occasion,
   locked,
   onDesignerChange,
   onRuleChange,
   onSeasonChange,
-  onOccasionChange,
   onGenerate,
   onToggleLock,
   onSwapSlot,
   onSaveOutfit,
+  onInspectGarment,
+  onExpandLookbook,
   justSaved,
 }: DailyOutfitViewProps) {
   const [swapTarget, setSwapTarget] = useState<{
@@ -103,19 +98,10 @@ export function DailyOutfitView({
 
   const designer = DESIGNER_MAP[designerId];
 
-  const formattedDate = useMemo(() => {
-    const str = new Intl.DateTimeFormat("es-ES", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }).format(new Date());
-    return str.charAt(0).toUpperCase() + str.slice(1);
-  }, []);
-
   const swapOptions = useMemo(() => {
     if (!swapTarget || !outfit) return [];
     const anchor =
-      outfit.slots.bottom ?? outfit.slots.outer ?? outfit.slots.dress ?? outfit.slots.top ?? swapTarget.current;
+      outfit.slots.bottom ?? outfit.slots.outer ?? outfit.slots.top ?? swapTarget.current;
     return wardrobe
       .filter((g) => g.category === swapTarget.category && !g.inLaundry)
       .map((candidate) => ({
@@ -130,23 +116,22 @@ export function DailyOutfitView({
     : [];
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Editorial Header + Date */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-5 animate-fade-in">
+      {/* Compact Header + Actions */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {formattedDate}
-          </p>
-          <h2 className="font-display mt-1 text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
-            Tu outfit del día
+          <div className="flex items-center gap-2 mb-1">
+            <span className="h-2 w-2 rounded-full bg-[#204ce5]" />
+            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              {designer.origin}
+            </span>
+          </div>
+          <h2 className="font-display text-3xl font-bold tracking-tight text-foreground">
+            Outfit del Día
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Combinaciones calculadas por color, subtono y textura a partir de tu
-            armario y la guía de las casas de moda actuales.
-          </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             onClick={onSaveOutfit}
@@ -154,411 +139,273 @@ export function DailyOutfitView({
           >
             {justSaved ? (
               <>
-                <Check className="h-4 w-4" />
+                <Check className="h-4 w-4 text-[#2f5233]" />
                 Guardado
               </>
             ) : (
               <>
                 <Bookmark className="h-4 w-4" />
-                Guardar look
+                Guardar
               </>
             )}
           </Button>
-          <Button onClick={onGenerate}>
+          <Button variant="accent" onClick={onGenerate}>
             <RefreshCw className="h-4 w-4" />
-            Nuevo look
+            Otro outfit
           </Button>
         </div>
       </div>
 
-      {/* Controls Bar */}
-      <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1.5">
-            <Label>Referencia de diseñador</Label>
-            <Select
-              value={designerId}
-              onValueChange={(v) => onDesignerChange(v as DesignerHouseId)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DESIGNER_HOUSES.map((h) => (
-                  <SelectItem key={h.id} value={h.id}>
-                    {h.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+      {/* Simple 3-Control Bar */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <Select
+          value={designerId}
+          onValueChange={(v) => onDesignerChange(v as DesignerHouseId)}
+        >
+          <SelectTrigger className="bg-white">
+            <SelectValue placeholder="Estilo" />
+          </SelectTrigger>
+          <SelectContent>
+            {DESIGNER_HOUSES.map((h) => (
+              <SelectItem key={h.id} value={h.id}>
+                {h.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-          <div className="space-y-1.5">
-            <Label>Regla de color</Label>
-            <Select
-              value={rule}
-              onValueChange={(v) => onRuleChange(v as HarmonyRule)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(HARMONY_LABELS) as HarmonyRule[]).map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {HARMONY_LABELS[key]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <Select
+          value={rule}
+          onValueChange={(v) => onRuleChange(v as HarmonyRule)}
+        >
+          <SelectTrigger className="bg-white">
+            <SelectValue placeholder="Regla de color" />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(HARMONY_LABELS) as HarmonyRule[]).map((key) => (
+              <SelectItem key={key} value={key}>
+                {HARMONY_LABELS[key]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-          <div className="space-y-1.5">
-            <Label>Temporada</Label>
-            <Select
-              value={season}
-              onValueChange={(v) => onSeasonChange(v as Season)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(SEASON_LABELS) as Season[]).map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {SEASON_LABELS[key]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <Select
+          value={season}
+          onValueChange={(v) => onSeasonChange(v as Season)}
+        >
+          <SelectTrigger className="bg-white">
+            <SelectValue placeholder="Temporada" />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(SEASON_LABELS) as Season[]).map((key) => (
+              <SelectItem key={key} value={key}>
+                {SEASON_LABELS[key]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-          <div className="space-y-1.5">
-            <Label>Ocasión</Label>
-            <Select
-              value={occasion}
-              onValueChange={(v) => onOccasionChange(v as Occasion)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(OCCASION_LABELS) as Occasion[]).map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {OCCASION_LABELS[key]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </Card>
-
-      {/* Main Outfit Canvas */}
       {!outfit ? (
         <Card className="p-10 text-center">
-          <p className="font-display text-2xl text-foreground">
-            Necesitas al menos 2 prendas disponibles
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Ve a la pestaña «Mi Armario» para añadir prendas o revisar las que
-            están en lavandería.
+          <p className="font-display text-xl font-semibold">
+            No hay suficientes prendas activas
           </p>
         </Card>
       ) : (
-        <div className="space-y-4">
-          {activeSlots.length === 1 && (
-            <div className="rounded-lg border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
-              Por ahora solo tienes prendas en una categoría (<span className="font-medium text-foreground">Tops y Camisas</span>). Añade pantalones, calzado o abrigos en <span className="font-medium text-foreground">Mi Armario</span> para generar conjuntos completos con proporción 60-30-10.
-            </div>
-          )}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
-          {/* Garments Grid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {activeSlots.map((slot) => {
-              const garment = outfit.slots[slot.key]!;
-              const isLocked = Boolean(locked[slot.key]);
-              return (
-                <Card
-                  key={slot.key}
-                  className={cn(
-                    "group flex flex-col overflow-hidden transition-all hover:border-foreground/30",
-                    isLocked && "ring-1 ring-primary border-primary"
-                  )}
-                >
-                  <div className="p-3 pb-0">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                        {slot.label}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => onToggleLock(slot.key, garment)}
-                          title={
-                            isLocked
-                              ? "Desbloquear prenda"
-                              : "Fijar esta prenda al regenerar"
-                          }
-                          className={cn(
-                            "rounded-md p-1.5 transition-colors cursor-pointer",
-                            isLocked
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                          )}
-                        >
-                          {isLocked ? (
-                            <Lock className="h-3.5 w-3.5" />
-                          ) : (
-                            <Unlock className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSwapTarget({
-                              key: slot.key,
-                              category: slot.category,
-                              label: slot.label,
-                              current: garment,
-                            })
-                          }
-                          title="Cambiar por otra prenda compatible"
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
-                        >
-                          <ArrowLeftRight className="h-3.5 w-3.5" />
-                        </button>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_1fr] items-start">
+          {/* LEFT: Visual Flat-Lay Lookbook Board */}
+          <OutfitBoard
+            outfit={outfit}
+            compact
+            onExpand={onExpandLookbook}
+            onInspectGarment={onInspectGarment}
+          />
+
+          {/* RIGHT: Score + Individual Swappable Pieces */}
+          <div className="space-y-4">
+            {/* Color Harmony Summary Card */}
+            <Card className="p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="default">{outfit.score.harmonyLabel}</Badge>
+                    <Badge variant="secondary">{designer.name}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-foreground">
+                    {outfit.score.stylistNote}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="inline-flex h-14 w-14 flex-col items-center justify-center rounded-xl bg-[#204ce5] text-white shadow-sm">
+                    <span className="font-display text-2xl font-bold leading-none">
+                      {outfit.score.total}
+                    </span>
+                    <span className="text-[9px] font-medium uppercase opacity-85">
+                      pts
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 60-30-10 swatches */}
+              <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border pt-3 text-xs">
+                <span className="flex items-center gap-2">
+                  <span
+                    className="h-3.5 w-3.5 rounded-full border border-black/15"
+                    style={{
+                      backgroundColor: outfit.score.rule603010.dominant.colorHex,
+                    }}
+                  />
+                  <span className="font-mono text-[11px] text-muted-foreground">60%</span>
+                  <span className="font-medium">
+                    {outfit.score.rule603010.dominant.colorName}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span
+                    className="h-3.5 w-3.5 rounded-full border border-black/15"
+                    style={{
+                      backgroundColor: outfit.score.rule603010.secondary.colorHex,
+                    }}
+                  />
+                  <span className="font-mono text-[11px] text-muted-foreground">30%</span>
+                  <span className="font-medium">
+                    {outfit.score.rule603010.secondary.colorName}
+                  </span>
+                </span>
+                {outfit.score.rule603010.accent && (
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/15"
+                      style={{
+                        backgroundColor: outfit.score.rule603010.accent.colorHex,
+                      }}
+                    />
+                    <span className="font-mono text-[11px] text-muted-foreground">10%</span>
+                    <span className="font-medium">
+                      {outfit.score.rule603010.accent.colorName}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </Card>
+
+            {/* Garment Cards Grid */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {activeSlots.map((slot) => {
+                const garment = outfit.slots[slot.key]!;
+                const isLocked = Boolean(locked[slot.key]);
+                return (
+                  <Card
+                    key={slot.key}
+                    className={cn(
+                      "flex flex-col overflow-hidden transition-all hover:border-foreground/30",
+                      isLocked && "ring-2 ring-[#204ce5] border-[#204ce5]"
+                    )}
+                  >
+                    <div className="p-3 pb-0">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                          {slot.label}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onToggleLock(slot.key, garment)}
+                            title={isLocked ? "Desbloquear prenda" : "Fijar prenda"}
+                            className={cn(
+                              "rounded-md p-1.5 transition-colors cursor-pointer",
+                              isLocked
+                                ? "bg-[#204ce5] text-white"
+                                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                            )}
+                          >
+                            {isLocked ? (
+                              <Lock className="h-3.5 w-3.5" />
+                            ) : (
+                              <Unlock className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSwapTarget({
+                                key: slot.key,
+                                category: slot.category,
+                                label: slot.label,
+                                current: garment,
+                              })
+                            }
+                            title="Cambiar prenda"
+                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground cursor-pointer"
+                          >
+                            <ArrowLeftRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
+
+                      <GarmentVisual
+                        silhouette={garment.silhouette}
+                        colorHex={garment.colorHex}
+                        material={garment.material}
+                        photoUrl={garment.photoUrl}
+                        backPhotoUrl={garment.backPhotoUrl}
+                        alt={garment.name}
+                        size="lg"
+                        className="h-44"
+                        onZoom={() => onInspectGarment(garment)}
+                      />
                     </div>
 
-                    <GarmentVisual
-                      silhouette={garment.silhouette}
-                      colorHex={garment.colorHex}
-                      material={garment.material}
-                      photoUrl={garment.photoUrl}
-                      backPhotoUrl={garment.backPhotoUrl}
-                      alt={garment.name}
-                      size="lg"
-                      className="h-44"
-                    />
-                  </div>
-
-                  <CardContent className="flex flex-1 flex-col justify-between p-4 pt-3">
-                    <div>
-                      <h3 className="text-sm font-medium leading-snug text-foreground">
+                    <CardContent className="p-3.5 pt-2.5">
+                      <h3 className="text-sm font-semibold leading-snug text-foreground truncate">
                         {garment.name}
                       </h3>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {garment.brand && garment.brand !== "Pendiente de foto"
-                          ? `${garment.brand} · `
-                          : ""}
-                        {garment.fit ? `${garment.fit} · ` : ""}
-                        {garment.size ? `Talla ${garment.size} · ` : ""}
-                        {garment.material}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
-                          style={{ backgroundColor: garment.colorHex }}
-                        />
-                        <span className="truncate text-xs text-foreground">
+                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="truncate">
+                          {[garment.brand, garment.size ? `T.${garment.size}` : ""]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          <span
+                            className="h-3 w-3 rounded-full border border-black/15"
+                            style={{ backgroundColor: garment.colorHex }}
+                          />
                           {garment.colorName}
                         </span>
                       </div>
-                      <Badge
-                        variant={
-                          garment.temperature === "calido"
-                            ? "warm"
-                            : garment.temperature === "frio"
-                              ? "cool"
-                              : "muted"
-                        }
-                        className="shrink-0"
-                      >
-                        {TEMPERATURE_LABELS[garment.temperature]}
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 rounded-lg border border-border/80 bg-white/70 px-3.5 py-2.5 text-xs text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-[#204ce5] shrink-0" />
+              <span>
+                Tip: haz clic en cualquier prenda para verla en grande, o usa el
+                candado para fijar una pieza y buscar nuevas combinaciones.
+              </span>
+            </div>
           </div>
-
-          {/* Right Analysis Sidebar */}
-          <div className="space-y-4">
-            <Card className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
-                    Armonía cromática
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium text-foreground">
-                    {outfit.score.harmonyLabel}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="font-display text-4xl font-medium leading-none text-foreground">
-                    {outfit.score.total}
-                  </span>
-                  <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
-                    / 100
-                  </span>
-                </div>
-              </div>
-
-              {/* 60-30-10 proportional color bar */}
-              <div className="mt-4 space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Proporción 60 · 30 · 10</span>
-                  <span className="font-mono">
-                    {outfit.score.rule603010.accent ? "60 / 30 / 10" : "60 / 40"}
-                  </span>
-                </div>
-                <div className="flex h-8 w-full overflow-hidden rounded-md border border-black/10">
-                  <div
-                    className="transition-all duration-300"
-                    style={{
-                      width: outfit.score.rule603010.accent ? "60%" : "60%",
-                      backgroundColor: outfit.score.rule603010.dominant.colorHex,
-                    }}
-                    title={`60% ${outfit.score.rule603010.dominant.colorName}`}
-                  />
-                  <div
-                    className="transition-all duration-300"
-                    style={{
-                      width: outfit.score.rule603010.accent ? "30%" : "40%",
-                      backgroundColor: outfit.score.rule603010.secondary.colorHex,
-                    }}
-                    title={`30% ${outfit.score.rule603010.secondary.colorName}`}
-                  />
-                  {outfit.score.rule603010.accent && (
-                    <div
-                      className="transition-all duration-300"
-                      style={{
-                        width: "10%",
-                        backgroundColor: outfit.score.rule603010.accent.colorHex,
-                      }}
-                      title={`10% ${outfit.score.rule603010.accent.colorName}`}
-                    />
-                  )}
-                </div>
-                <div className="space-y-1 pt-1 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full border border-black/15"
-                        style={{
-                          backgroundColor: outfit.score.rule603010.dominant.colorHex,
-                        }}
-                      />
-                      Base (60%)
-                    </span>
-                    <span className="text-foreground">
-                      {outfit.score.rule603010.dominant.colorName}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-muted-foreground">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full border border-black/15"
-                        style={{
-                          backgroundColor: outfit.score.rule603010.secondary.colorHex,
-                        }}
-                      />
-                      Medio (30%)
-                    </span>
-                    <span className="text-foreground">
-                      {outfit.score.rule603010.secondary.colorName}
-                    </span>
-                  </div>
-                  {outfit.score.rule603010.accent && (
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-muted-foreground">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full border border-black/15"
-                          style={{
-                            backgroundColor: outfit.score.rule603010.accent.colorHex,
-                          }}
-                        />
-                        Acento (10%)
-                      </span>
-                      <span className="text-foreground">
-                        {outfit.score.rule603010.accent.colorName}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-md bg-secondary/70 p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Nota del estilista
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-foreground">
-                  {outfit.score.stylistNote}
-                </p>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3 text-center">
-                <div>
-                  <p className="font-mono text-sm font-medium text-foreground">
-                    {outfit.score.textureCount}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">Texturas</p>
-                </div>
-                <div>
-                  <p className="font-mono text-sm font-medium text-foreground">
-                    {outfit.score.designerMatch}%
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Afinidad {designer.name.split(" ")[0]}
-                  </p>
-                </div>
-              </div>
-            </Card>
-
-            {/* Active designer palette mini-card */}
-            <Card className="p-4">
-              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                Paleta de referencia · {designer.name}
-              </p>
-              <div className="mt-3 flex gap-2">
-                {designer.palette.map((swatch) => (
-                  <div key={swatch.name} className="flex-1 space-y-1">
-                    <div
-                      className="h-7 rounded-md border border-black/10"
-                      style={{ backgroundColor: swatch.hex }}
-                    />
-                    <p className="truncate text-[10px] font-medium text-foreground">
-                      {swatch.name}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {swatch.role}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                {designer.tagline}
-              </p>
-            </Card>
-          </div>
-        </div>
         </div>
       )}
 
-      {/* Swap Garment Dialog */}
+      {/* Swap Dialog */}
       <Dialog
         open={Boolean(swapTarget)}
         onOpenChange={(open) => !open && setSwapTarget(null)}
       >
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>Cambiar {swapTarget?.label.toLowerCase()}</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-bold">
+              Cambiar {swapTarget?.label.toLowerCase()}
+            </DialogTitle>
             <DialogDescription>
-              Ordenadas por compatibilidad cromática con el resto del outfit (
+              Ordenadas por compatibilidad de color (
               {swapTarget ? CATEGORY_SHORT_LABELS[swapTarget.category] : ""}).
             </DialogDescription>
           </DialogHeader>
@@ -579,8 +426,8 @@ export function DailyOutfitView({
                   className={cn(
                     "flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors cursor-pointer hover:bg-secondary/60",
                     isCurrent
-                      ? "border-primary bg-secondary/40"
-                      : "border-border bg-card"
+                      ? "border-[#204ce5] bg-blue-50/40"
+                      : "border-border bg-white"
                   )}
                 >
                   <GarmentVisual
@@ -592,14 +439,15 @@ export function DailyOutfitView({
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="truncate text-sm font-semibold text-foreground">
                       {garment.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {garment.colorName} · {garment.material} · {ev.label}
+                      {garment.brand ?? garment.type} · {garment.colorName} ·{" "}
+                      {ev.label}
                     </p>
                   </div>
-                  <Badge variant={ev.score >= 88 ? "default" : "secondary"}>
+                  <Badge variant={ev.score >= 88 ? "accent" : "secondary"}>
                     {ev.score}%
                   </Badge>
                 </button>
