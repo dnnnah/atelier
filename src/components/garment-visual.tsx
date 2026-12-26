@@ -474,15 +474,18 @@ export function GarmentVisual({
 }: GarmentVisualProps) {
   const [pinnedBack, setPinnedBack] = useState(false);
   const [hoverFlip, setHoverFlip] = useState(false);
+  const [backRequested, setBackRequested] = useState(false);
 
   useEffect(() => {
     setPinnedBack(false);
     setHoverFlip(false);
+    setBackRequested(false);
   }, [photoUrl, backPhotoUrl]);
 
   const showBack = backPhotoUrl ? (pinnedBack ? !hoverFlip : hoverFlip) : false;
 
   const preloadBack = () => {
+    setBackRequested(true);
     const thumbBack = getThumbUrl(backPhotoUrl);
     if (thumbBack && !preloadedUrls.has(thumbBack)) {
       preloadedUrls.add(thumbBack);
@@ -530,7 +533,7 @@ export function GarmentVisual({
               showBack ? "opacity-100 scale-100" : "opacity-0 scale-[1.03]"
             )}
           >
-            {renderImg(backThumb, true)}
+            {(backRequested || showBack) && renderImg(backThumb, true)}
           </div>
         </div>
       ) : (

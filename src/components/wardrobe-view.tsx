@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Droplets, Pencil, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,6 +67,9 @@ export function WardrobeView({
   const [season, setSeason] = useState<string>("all");
   const [laundryFilter, setLaundryFilter] = useState<"all" | "available" | "laundry">("all");
   const [pendingDelete, setPendingDelete] = useState<Garment | null>(null);
+  const BATCH_SIZE = 16;
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const groupCounts = useMemo(() => {
     const counts = new Map<ClosetGroup, number>();
@@ -126,6 +129,31 @@ export function WardrobeView({
       return true;
     });
   }, [wardrobe, query, activeGroup, laundryFilter, colorFamily, fitFilter, sizeFilter, material, season]);
+
+  useEffect(() => {
+    setVisibleCount(BATCH_SIZE);
+  }, [filtered]);
+
+  const visibleItems = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+  const hasMore = visibleCount < filtered.length;
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((c) => Math.min(c + BATCH_SIZE, filtered.length));
+        }
+      },
+      { rootMargin: "300px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, filtered.length]);
 
   const hasExtraFilters =
     colorFamily !== "all" ||
@@ -358,8 +386,9 @@ export function WardrobeView({
           </Button>
         </Card>
       ) : (
+        <>
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filtered.map((g, idx) => (
+          {visibleItems.map((g, idx) => (
             <Card
               key={g.id}
               className="group flex flex-col overflow-hidden transition-all hover:border-foreground/35 [content-visibility:auto] [contain-intrinsic-size:auto_290px]"
@@ -490,6 +519,21 @@ export function WardrobeView({
             </Card>
           ))}
         </div>
+        {hasMore && (
+          <div ref={loadMoreRef} className="flex justify-center pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setVisibleCount((c) => Math.min(c + BATCH_SIZE, filtered.length))
+              }
+            >
+              Cargar más prendas ({filtered.length - visibleItems.length} restantes)
+            </Button>
+          </div>
+        )}
+        </>
       )}
 
       {/* Delete Confirmation Dialog */}
