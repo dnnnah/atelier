@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RotateCw } from "lucide-react";
+import { Maximize2, RotateCw } from "lucide-react";
 import { isLightColor } from "@/lib/color-engine";
 import { cn } from "@/lib/utils";
 import { Material, SilhouetteKey } from "@/types/closet";
@@ -13,6 +13,7 @@ interface GarmentVisualProps {
   alt: string;
   className?: string;
   size?: "sm" | "md" | "lg";
+  onZoom?: () => void;
 }
 
 function getStrokeColor(hex: string): string {
@@ -443,6 +444,7 @@ export function GarmentVisual({
   alt,
   className,
   size = "md",
+  onZoom,
 }: GarmentVisualProps) {
   const [showBack, setShowBack] = useState(false);
 
@@ -458,8 +460,22 @@ export function GarmentVisual({
   if (activePhoto) {
     return (
       <div
+        onClick={onZoom}
+        role={onZoom ? "button" : undefined}
+        tabIndex={onZoom ? 0 : undefined}
+        onKeyDown={
+          onZoom
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onZoom();
+                }
+              }
+            : undefined
+        }
         className={cn(
-          "relative overflow-hidden rounded-md bg-white border border-border/60",
+          "group/visual relative overflow-hidden rounded-lg bg-white border border-border/70",
+          onZoom && "cursor-zoom-in transition-colors hover:border-foreground/40",
           sizeClass,
           className
         )}
@@ -467,8 +483,16 @@ export function GarmentVisual({
         <img
           src={activePhoto}
           alt={showBack && backPhotoUrl ? `${alt} (espalda)` : alt}
-          className="h-full w-full object-contain object-center p-1 transition-transform duration-300"
+          className="h-full w-full object-contain object-center p-1.5 transition-transform duration-300 group-hover/visual:scale-[1.03]"
         />
+        {onZoom && size !== "sm" && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-foreground opacity-0 shadow-xs transition-opacity group-hover/visual:opacity-100"
+          >
+            <Maximize2 className="h-3 w-3" />
+          </span>
+        )}
         {backPhotoUrl && size !== "sm" && (
           <button
             type="button"
@@ -477,7 +501,7 @@ export function GarmentVisual({
               setShowBack((prev) => !prev);
             }}
             title={showBack ? "Ver frente" : "Ver espalda"}
-            className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-border/80 bg-white/92 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-xs backdrop-blur-xs transition-colors hover:bg-secondary cursor-pointer"
+            className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-border/80 bg-white/95 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-xs transition-colors hover:bg-primary hover:text-primary-foreground cursor-pointer"
           >
             <RotateCw className="h-2.5 w-2.5" />
             {showBack ? "Espalda" : "Frente"}
