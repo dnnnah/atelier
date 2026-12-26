@@ -128,6 +128,17 @@ export default function App() {
         });
 
       if (cleaned.length !== prev.length) changed = true;
+
+      // Sync any newly added garments from STARTER_WARDROBE automatically
+      const existingIds = new Set(cleaned.map((g) => g.id));
+      const missingStarter = STARTER_WARDROBE.filter(
+        (g) => !existingIds.has(g.id)
+      );
+      if (missingStarter.length > 0) {
+        changed = true;
+        return [...cleaned, ...missingStarter];
+      }
+
       return changed ? cleaned : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

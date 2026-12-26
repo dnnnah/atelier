@@ -3,7 +3,7 @@ import { Garment } from "@/types/closet";
 const now = new Date().toISOString();
 
 /**
- * 71 prendas reales importadas de /img (14 playeras, 1 camisa, 12 suéteres/sudaderas,
+ * 72 prendas reales importadas de /img (15 playeras, 1 camisa, 12 suéteres/sudaderas,
  * 4 sobrecamisas, 7 chamarras/chalecos, 8 pantalones, 4 pants, 2 jorts, 4 shorts,
  * 6 pares de calzado, 6 gorras/paliacate y 4 bolsas).
  */
@@ -284,6 +284,29 @@ export const STARTER_WARDROBE: Garment[] = [
     size: "M",
     photoUrl: "/img/playeras/zara-slim-m-n.webp",
     notes: "Corte limpio y entallado para contraste noir o base minimalista.",
+    wearCount: 0,
+    createdAt: now,
+  },
+  {
+    id: "pl-subaru-xs-cya",
+    name: "Polo manga larga Subaru Rally",
+    category: "tops",
+    type: "Camiseta",
+    silhouette: "tshirt",
+    material: "Algodón",
+    colorName: "Crema y azul",
+    colorHex: "#F2EDE2",
+    colorFamily: "crema",
+    temperature: "neutro",
+    seasons: ["primavera", "otono", "invierno", "todo"],
+    occasions: ["diario", "casual"],
+    styleVibes: ["casual", "deportivo"],
+    pattern: "estampado",
+    brand: "Subaru",
+    fit: "Regular",
+    size: "XS",
+    photoUrl: "/img/playeras/subaru-xs-cya.webp",
+    notes: "Polo waffle manga larga crema con cuello y franjas azul rey; gráfico Subaru World Rally Team.",
     wearCount: 0,
     createdAt: now,
   },
