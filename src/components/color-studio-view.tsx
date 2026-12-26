@@ -30,6 +30,7 @@ interface ColorStudioViewProps {
   designerId: DesignerHouseId;
   onSelectAnchor: (id: string) => void;
   onBuildOutfitWithPair: (anchor: Garment, companion: Garment) => void;
+  onInspectGarment: (g: Garment) => void;
 }
 
 const HARMONY_ORDER: HarmonyKey[] = [
@@ -45,6 +46,7 @@ export function ColorStudioView({
   designerId,
   onSelectAnchor,
   onBuildOutfitWithPair,
+  onInspectGarment,
 }: ColorStudioViewProps) {
   const designer = DESIGNER_MAP[designerId];
   const anchor = useMemo(
@@ -135,7 +137,8 @@ export function ColorStudioView({
             backPhotoUrl={anchor.backPhotoUrl}
             alt={anchor.name}
             size="lg"
-            className="h-40"
+            className="h-44"
+            onZoom={() => onInspectGarment(anchor)}
           />
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -214,6 +217,7 @@ export function ColorStudioView({
                         photoUrl={garment.photoUrl}
                         alt={garment.name}
                         size="sm"
+                        onZoom={() => onInspectGarment(garment)}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">

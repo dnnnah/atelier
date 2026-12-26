@@ -17,6 +17,8 @@ import { ColorStudioView } from "@/components/color-studio-view";
 import { DailyOutfitView } from "@/components/daily-outfit-view";
 import { DesignersGuideView } from "@/components/designers-guide-view";
 import { GarmentFormSheet } from "@/components/garment-form-sheet";
+import { GarmentLightbox } from "@/components/garment-lightbox";
+import { OutfitLookbookModal } from "@/components/outfit-lookbook-modal";
 import { WardrobeView } from "@/components/wardrobe-view";
 import { DESIGNER_MAP } from "@/data/designers";
 import { STARTER_WARDROBE } from "@/data/starter-wardrobe";
@@ -32,7 +34,6 @@ import {
   Garment,
   GeneratedOutfit,
   HarmonyRule,
-  Occasion,
   SavedOutfit,
   Season,
 } from "@/types/closet";
@@ -86,7 +87,6 @@ export default function App() {
   const [designerId, setDesignerId] = useState<DesignerHouseId>("libre");
   const [rule, setRule] = useState<HarmonyRule>("auto");
   const [season, setSeason] = useState<Season>(() => getCurrentSeason());
-  const [occasion, setOccasion] = useState<Occasion>("diario");
   const [locked, setLocked] = useState<LockedSlots>({});
   const [outfit, setOutfit] = useState<GeneratedOutfit | null>(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -98,13 +98,15 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingGarment, setEditingGarment] = useState<Garment | null>(null);
 
+  const [lightboxGarment, setLightboxGarment] = useState<Garment | null>(null);
+  const [lookbookOpen, setLookbookOpen] = useState(false);
+
   const regenerate = useCallback(
     (overrides?: {
       wardrobe?: Garment[];
       designerId?: DesignerHouseId;
       rule?: HarmonyRule;
       season?: Season;
-      occasion?: Occasion;
       locked?: LockedSlots;
     }) => {
       const next = generateDailyOutfit({
@@ -112,17 +114,16 @@ export default function App() {
         designerId: overrides?.designerId ?? designerId,
         rule: overrides?.rule ?? rule,
         season: overrides?.season ?? season,
-        occasion: overrides?.occasion ?? occasion,
+        occasion: "diario",
         locked: overrides?.locked ?? locked,
         excludeSignature: outfit ? buildOutfitSignature(outfit.slots) : undefined,
       });
       setOutfit(next);
       setJustSaved(false);
     },
-    [wardrobe, designerId, rule, season, occasion, locked, outfit]
+    [wardrobe, designerId, rule, season, locked, outfit]
   );
 
-  // Generate initial outfit once on mount
   useEffect(() => {
     if (!outfit && wardrobe.length >= 2) {
       const initial = generateDailyOutfit({
@@ -130,7 +131,7 @@ export default function App() {
         designerId,
         rule,
         season,
-        occasion,
+        occasion: "diario",
       });
       setOutfit(initial);
     }
@@ -167,11 +168,7 @@ export default function App() {
       nextSlots.accessory,
     ].filter((g): g is Garment => Boolean(g));
     const score = scoreOutfit(pieces, DESIGNER_MAP[designerId], rule, season);
-    setOutfit({
-      ...outfit,
-      slots: nextSlots,
-      score,
-    });
+    setOutfit({ ...outfit, slots: nextSlots, score });
     setJustSaved(false);
   };
 
@@ -190,7 +187,7 @@ export default function App() {
       {
         hex: outfit.score.rule603010.dominant.colorHex,
         name: outfit.score.rule603010.dominant.colorName,
-        pct: outfit.score.rule603010.accent ? 60 : 60,
+        pct: 60,
       },
       {
         hex: outfit.score.rule603010.secondary.colorHex,
@@ -235,35 +232,25 @@ export default function App() {
 
     const slots: GeneratedOutfit["slots"] = {};
     const shoes = items.find((g) => g.category === "calzado");
-    if (shoes) slots.shoes = shoes;
     const outer = items.find((g) => g.category === "abrigos");
     const top = items.find((g) => g.category === "tops");
     const bottom = items.find((g) => g.category === "inferiores");
-    const dress = items.find((g) => g.category === "vestidos");
-    const accessory = items.find((g) => g.category === "accesorios");
 
+    if (shoes) slots.shoes = shoes;
     if (outer) slots.outer = outer;
-    if (dress) slots.dress = dress;
-    else {
-      if (top) slots.top = top;
-      if (bottom) slots.bottom = bottom;
-    }
-    if (accessory) slots.accessory = accessory;
+    if (top) slots.top = top;
+    if (bottom) slots.bottom = bottom;
 
-    const score = scoreOutfit(
-      items,
-      DESIGNER_MAP[saved.designerId],
-      rule,
-      season
-    );
-    setDesignerId(saved.designerId);
+    const validDesigner = DESIGNER_MAP[saved.designerId] ? saved.designerId : "libre";
+    const score = scoreOutfit(items, DESIGNER_MAP[validDesigner], rule, season);
+    setDesignerId(validDesigner);
     setOutfit({
       id: saved.id,
       date: saved.savedAt,
-      designerId: saved.designerId,
+      designerId: validDesigner,
       ruleRequested: rule,
       season,
-      occasion,
+      occasion: "diario",
       slots,
       score,
     });
@@ -273,9 +260,7 @@ export default function App() {
   const handleSaveGarment = (garment: Garment) => {
     setWardrobe((prev) => {
       const exists = prev.some((g) => g.id === garment.id);
-      if (exists) {
-        return prev.map((g) => (g.id === garment.id ? garment : g));
-      }
+      if (exists) return prev.map((g) => (g.id === garment.id ? garment : g));
       return [garment, ...prev];
     });
   };
@@ -302,7 +287,6 @@ export default function App() {
       if (g.category === "abrigos") return "outer";
       if (g.category === "tops") return "top";
       if (g.category === "inferiores") return "bottom";
-      if (g.category === "vestidos") return "dress";
       if (g.category === "calzado") return "shoes";
       return "accessory";
     };
@@ -324,132 +308,127 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background text-foreground">
-        {/* Top Editorial Navigation */}
-        <header className="sticky top-0 z-40 border-b border-border bg-background/92 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen text-foreground">
+        {/* Bold Streetwear Header */}
+        <header className="sticky top-0 z-40 border-b border-border bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <button
               type="button"
               onClick={() => setActiveTab("daily")}
-              className="flex items-baseline gap-2.5 text-left cursor-pointer"
+              className="flex items-center gap-2 text-left cursor-pointer"
             >
-              <span className="font-display text-2xl font-medium tracking-[0.14em] text-foreground">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-primary font-display text-sm font-bold text-white">
+                A
+              </span>
+              <span className="font-display text-lg font-bold tracking-[0.06em] text-foreground">
                 ATELIER
               </span>
-              <span className="hidden text-[11px] uppercase tracking-[0.14em] text-muted-foreground sm:inline">
-                Estudio de Color
-              </span>
+              <Badge variant="accent" className="hidden sm:inline-flex text-[10px]">
+                CLOSET
+              </Badge>
             </button>
 
-            <div className="flex items-center gap-2">
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <Bookmark className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Guardados</span>
-                    <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
-                      {savedOutfits.length}
-                    </Badge>
-                  </Button>
-                </SheetTrigger>
-                <SheetContent>
-                  <SheetHeader>
-                    <SheetTitle>Outfits guardados</SheetTitle>
-                    <SheetDescription>
-                      Historial de combinaciones guardadas desde tu armario.
-                    </SheetDescription>
-                  </SheetHeader>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Bookmark className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Guardados</span>
+                  <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px]">
+                    {savedOutfits.length}
+                  </Badge>
+                </Button>
+              </SheetTrigger>
+              <SheetContent>
+                <SheetHeader>
+                  <SheetTitle className="font-display font-bold">
+                    Outfits guardados
+                  </SheetTitle>
+                  <SheetDescription>
+                    Tus combinaciones favoritas listas para repetir.
+                  </SheetDescription>
+                </SheetHeader>
 
-                  <div className="mt-5 space-y-3">
-                    {savedOutfits.length === 0 ? (
-                      <p className="py-8 text-center text-sm text-muted-foreground">
-                        Aún no has guardado ningún outfit. Pulsa «Guardar look»
-                        en la vista del día.
-                      </p>
-                    ) : (
-                      savedOutfits.map((saved) => (
-                        <Card key={saved.id} className="p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <p className="text-xs font-medium text-foreground">
-                                {saved.label}
-                              </p>
-                              <p className="text-[11px] text-muted-foreground">
-                                {DESIGNER_MAP[saved.designerId].name} ·{" "}
-                                {saved.harmonyLabel}
-                              </p>
-                            </div>
-                            <Badge>{saved.score}</Badge>
+                <div className="mt-5 space-y-3">
+                  {savedOutfits.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-muted-foreground">
+                      Aún no has guardado ningún outfit.
+                    </p>
+                  ) : (
+                    savedOutfits.map((saved) => (
+                      <Card key={saved.id} className="p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-semibold text-foreground">
+                              {saved.label}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {DESIGNER_MAP[saved.designerId]?.name ?? "Street Balance"} ·{" "}
+                              {saved.harmonyLabel}
+                            </p>
                           </div>
+                          <Badge variant="accent">{saved.score}</Badge>
+                        </div>
 
-                          <div className="flex h-5 w-full overflow-hidden rounded border border-black/10">
-                            {saved.colors.map((c) => (
-                              <div
-                                key={`${saved.id}-${c.name}`}
-                                style={{
-                                  width: `${c.pct}%`,
-                                  backgroundColor: c.hex,
-                                }}
-                                title={`${c.pct}% ${c.name}`}
-                              />
-                            ))}
-                          </div>
+                        <div className="flex h-4 w-full overflow-hidden rounded-full border border-black/10">
+                          {saved.colors.map((c) => (
+                            <div
+                              key={`${saved.id}-${c.name}`}
+                              style={{ width: `${c.pct}%`, backgroundColor: c.hex }}
+                            />
+                          ))}
+                        </div>
 
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="flex-1"
-                              onClick={() => handleLoadSavedOutfit(saved)}
-                            >
-                              Cargar look
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setSavedOutfits((prev) =>
-                                  prev.filter((o) => o.id !== saved.id)
-                                )
-                              }
-                              aria-label="Eliminar outfit guardado"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </Card>
-                      ))
-                    )}
-                  </div>
-                </SheetContent>
-              </Sheet>
-            </div>
+                        <div className="flex items-center gap-2 pt-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex-1"
+                            onClick={() => handleLoadSavedOutfit(saved)}
+                          >
+                            Ver look
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                              setSavedOutfits((prev) =>
+                                prev.filter((o) => o.id !== saved.id)
+                              )
+                            }
+                            aria-label="Eliminar outfit"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </Card>
+                    ))
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </header>
 
         {/* Main Content */}
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <Tabs
-            value={activeTab}
-            onValueChange={(v) => setActiveTab(v as AppTab)}
-          >
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as AppTab)}>
             <div className="overflow-x-auto pb-1">
               <TabsList className="w-full justify-start sm:w-auto">
-                <TabsTrigger value="daily" className="gap-1.5">
+                <TabsTrigger value="daily" className="gap-1.5 font-semibold">
                   <Sparkles className="h-3.5 w-3.5" />
-                  Outfit del Día
+                  Outfit
                 </TabsTrigger>
-                <TabsTrigger value="wardrobe" className="gap-1.5">
+                <TabsTrigger value="wardrobe" className="gap-1.5 font-semibold">
                   <Shirt className="h-3.5 w-3.5" />
-                  Mi Armario ({wardrobe.length})
+                  Armario ({wardrobe.length})
                 </TabsTrigger>
-                <TabsTrigger value="color" className="gap-1.5">
+                <TabsTrigger value="color" className="gap-1.5 font-semibold">
                   <Palette className="h-3.5 w-3.5" />
-                  Estudio de Color
+                  Color
                 </TabsTrigger>
-                <TabsTrigger value="designers" className="gap-1.5">
+                <TabsTrigger value="designers" className="gap-1.5 font-semibold">
                   <BookOpen className="h-3.5 w-3.5" />
-                  Diseñadores
+                  Guía
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -461,7 +440,6 @@ export default function App() {
                 designerId={designerId}
                 rule={rule}
                 season={season}
-                occasion={occasion}
                 locked={locked}
                 onDesignerChange={(id) => {
                   setDesignerId(id);
@@ -475,14 +453,12 @@ export default function App() {
                   setSeason(s);
                   regenerate({ season: s });
                 }}
-                onOccasionChange={(o) => {
-                  setOccasion(o);
-                  regenerate({ occasion: o });
-                }}
                 onGenerate={() => regenerate()}
                 onToggleLock={handleToggleLock}
                 onSwapSlot={handleSwapSlot}
                 onSaveOutfit={handleSaveOutfit}
+                onInspectGarment={(g) => setLightboxGarment(g)}
+                onExpandLookbook={() => setLookbookOpen(true)}
                 justSaved={justSaved}
               />
             </TabsContent>
@@ -504,14 +480,7 @@ export default function App() {
                   setStudioAnchorId(id);
                   setActiveTab("color");
                 }}
-                onResetStarter={() => {
-                  setWardrobe(STARTER_WARDROBE);
-                  setLocked({});
-                }}
-                onImportJson={(imported) => {
-                  setWardrobe(imported);
-                  setLocked({});
-                }}
+                onInspectGarment={(g) => setLightboxGarment(g)}
               />
             </TabsContent>
 
@@ -522,6 +491,7 @@ export default function App() {
                 designerId={designerId}
                 onSelectAnchor={setStudioAnchorId}
                 onBuildOutfitWithPair={handleBuildOutfitWithPair}
+                onInspectGarment={(g) => setLightboxGarment(g)}
               />
             </TabsContent>
 
@@ -534,25 +504,30 @@ export default function App() {
           </Tabs>
         </main>
 
-        {/* Add / Edit Garment Drawer */}
+        {/* Global Lightbox & Outfit Lookbook Modals */}
+        <GarmentLightbox
+          garment={lightboxGarment}
+          open={Boolean(lightboxGarment)}
+          onOpenChange={(open) => !open && setLightboxGarment(null)}
+          onCombineFrom={(id) => {
+            setStudioAnchorId(id);
+            setActiveTab("color");
+          }}
+        />
+
+        <OutfitLookbookModal
+          outfit={outfit}
+          open={lookbookOpen}
+          onOpenChange={setLookbookOpen}
+          onInspectGarment={(g) => setLightboxGarment(g)}
+        />
+
         <GarmentFormSheet
           open={sheetOpen}
           onOpenChange={setSheetOpen}
           initialGarment={editingGarment}
           onSave={handleSaveGarment}
         />
-
-        <footer className="mt-12 border-t border-border py-6">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-            <p className="font-display text-sm tracking-wider text-foreground">
-              ATELIER
-            </p>
-            <p>
-              Construido con Bun, TypeScript, Tailwind CSS y shadcn/ui · Todos
-              tus datos se guardan localmente en tu navegador.
-            </p>
-          </div>
-        </footer>
       </div>
     </TooltipProvider>
   );
